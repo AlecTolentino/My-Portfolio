@@ -226,6 +226,70 @@ html, body {
     }
 }
 
+// Back button
+#back-button {
+  position: fixed;
+  top: max(24px, env(safe-area-inset-top));
+  left: max(24px, env(safe-area-inset-left));
+  z-index: 100;
+
+  width: 48px;
+  height: 48px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #e9ddff;
+  color: #59358f;
+
+  border: 2px solid #b99be8;
+  border-radius: 15px;
+
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.2),
+    0 0 12px rgba(185, 155, 232, 0.25);
+
+  cursor: pointer;
+  touch-action: none;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transform: translateX(-8px) scale(0.9);
+
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+
+  span {
+    font-family: Arial, sans-serif;
+    font-size: 27px;
+    line-height: 1;
+    transform: translateY(-1px);
+  }
+
+  &.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(0) scale(1);
+  }
+
+  &:hover{
+    background: #dac6ff;
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.2),
+      0 0 18px rgba(185, 155, 232, 0.5);
+  }
+
+  &:active{
+    transform: scale(0.92);
+  }
+}
 // Animations
 @keyframes loading-enter {
 
