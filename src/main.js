@@ -139,7 +139,19 @@ const streetCam = createStreetCamera({camera, locations, entranceLocations,
 
     onNavigate: () => playSound("click"),
     onEntranceStart: (location) => {if(interiors[location]) transition.fadeToBlack();},
-    onEntrance: (location) => enterInterior(location)
+    onEntrance: (location) => {
+
+        if(location === 'about'){
+
+            isDragging = false;
+            dragged = false;
+            
+            interiorCam.enterPOV();
+            return;
+        }
+
+        enterInterior(location);
+    }
 });
 
 // Create interior cam
@@ -169,7 +181,7 @@ const freeCamera = DEV_MODE ?  createFreeCamera({camera, canvas,
 window.addEventListener("wheel", (e) => {
 
     e.preventDefault();
-    if(streetCam.isNavigating || freeCamera?.enabled || !experienceStarted) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !experienceStarted) return;
     streetCam.scroll(e.deltaY);
 
 }, {passive:false});
@@ -177,7 +189,7 @@ window.addEventListener("wheel", (e) => {
 // Immediate Mouse/touch click
 window.addEventListener("pointerdown", (e) => {
 
-    if(streetCam.isNavigating || freeCamera?.enabled || !experienceStarted) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !experienceStarted) return;
 
     dragged = false
     isDragging = true;
@@ -196,7 +208,7 @@ window.addEventListener("pointermove", (e) => {
     }
 
     // Hover detection
-    if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && e.pointerType !== "touch"){
+    if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && !interiorCam.isPOV && e.pointerType !== "touch"){
 
         const target = raycasting.detectHover(e);
 
@@ -206,7 +218,7 @@ window.addEventListener("pointermove", (e) => {
     }
 
     // Prevent unnecessary movement
-    if(streetCam.isNavigating || freeCamera?.enabled || !isDragging) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !isDragging) return;
 
     // Finger movement threshold
     const threshold = e.pointerType === "touch" ? 10 : 3;
@@ -225,7 +237,7 @@ window.addEventListener("pointerup", (e) => {
     if(!experienceStarted) return;
 
     isDragging = false;
-    if(!street || dragged || streetCam.isNavigating || freeCamera?.enabled) return;
+    if(!street || dragged || streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV) return;
 
     const target = raycasting.detectHover(e);
 
@@ -266,7 +278,7 @@ window.addEventListener("pointercancel", () => {
 window.addEventListener("keydown", (e) => {
 
     // Prevent unnecessary movement
-    if(streetCam.isNavigating || freeCamera?.enabled || !experienceStarted) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !experienceStarted) return;
 
     if(e.key === "ArrowRight") streetCam.moveBy(1);
     if(e.key === "ArrowLeft") streetCam.moveBy(-1);
@@ -379,7 +391,7 @@ function render() {
     if(modelManager.isInside) interiorCam.update(dt);
 
     // Update hover animations and particles
-    const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled;
+    const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled || interiorCam.isPOV;
     hover.update(hoverBlocked || !experienceStarted);
 
     renderer.render(scene, camera);

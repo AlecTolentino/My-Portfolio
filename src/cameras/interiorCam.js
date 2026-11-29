@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import { atan } from 'three/tsl';
 
 // Orbit Cam settings
 const ROTATE_SPEED = 0.2;
@@ -13,8 +12,8 @@ const RETURN_THRESHOLD = 0.001;
 
 // POV cam settings
 const POV_ROT_SPEED = 0.003;
-const POV_HORIZONTAL_LIM = 45;
-const POV_VERTICAL_LIM = 10;
+const POV_HORIZONTAL_LIM = 50;
+const POV_VERTICAL_LIM = 20;
 
 export function createInteriorCamera({camera, canvas}){
 
@@ -98,6 +97,9 @@ export function createInteriorCamera({camera, canvas}){
     function exit(){
         controls.enabled = false;
 
+        povActive = false;
+        povDragging = false;
+
         // Remove horizontal rotation
         controls.minAzimuthAngle = -Infinity;
         controls.maxAzimuthAngle = Infinity;
@@ -116,7 +118,7 @@ export function createInteriorCamera({camera, canvas}){
     };
 
     // POV cam
-    function enterPOV(config = []){
+    function enterPOV(config = {}){
 
         controls.enabled = false;
         returning = false;
@@ -128,20 +130,23 @@ export function createInteriorCamera({camera, canvas}){
         if(config.position) camera.position.copy(config.position);
         if(config.target) camera.lookAt(config.target);
 
-        // Get start view direction
-        camera.position.order = 'YXZ';
-
+        // Get  cams cur view direction
         const dir = new THREE.Vector3();
         camera.getWorldDirection(dir);
 
-        povYaw = Math.atan2(-dir.x, dir.z);
+        //  YXZ so horizontal + vertical rotation behave independently
+        camera.rotation.order = 'YXZ';
+
+        // Convert view dir to rotation ranges
+        povYaw = Math.atan2(-dir.x, -dir.z);
         povPitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
 
         // Set rotation lims
         const horizontalLim = THREE.MathUtils.degToRad(config.horizontalLim ?? POV_HORIZONTAL_LIM);
         const verticalLim = THREE.MathUtils.degToRad(config.verticalLim ?? POV_VERTICAL_LIM);
 
-        povMinPitch = povYaw - horizontalLim;
+        // Set rotation boundaries
+        povMinYaw = povYaw - horizontalLim;
         povMaxYaw = povYaw + horizontalLim;
 
         povMinPitch = povPitch - verticalLim;
@@ -152,7 +157,53 @@ export function createInteriorCamera({camera, canvas}){
     };
 
     // Pointer listeners for POV
-    canvas.addEventListener('pointerdown')
+
+    // Look when mouse press
+    canvas.addEventListener('pointerdown', (e) => {
+
+        if(!povActive || e.button != 0) return;
+        povDragging = true;
+
+        // Store intiital pointer pos
+        povStartX = e.clientX;
+        povStartY = e.clientY;
+
+        canvas.setPointerCapture(e.pointerId);
+    });
+
+    // Rotate camera based on pointer move
+    canvas.addEventListener('pointermove', (e) => {
+
+        if(!povActive || !povDragging) return;
+
+        // How far pointer move
+        const deltaX = e.clientX - povStartX;
+        const deltaY = e.clientY - povStartY;
+
+        // Update prev pointer pos
+        povStartX = e.clientX;
+        povStartY = e.clientY;
+
+        povYaw += -deltaX * POV_ROT_SPEED;
+        povPitch -= deltaY * POV_ROT_SPEED;
+
+        // Keep cam in boundaries
+        povYaw = THREE.MathUtils.clamp(povYaw,  povMinYaw, povMaxYaw);
+        povPitch = THREE.MathUtils.clamp(povPitch, povMinPitch, povMaxPitch);
+
+        // Apply new rotation
+        camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
+    });
+
+    // Stop looking around
+    canvas.addEventListener('pointerup', () => {
+        povDragging = false;
+    });
+
+    // Stop dragging
+    canvas.addEventListener('pointercancel', () => {
+        povDragging = false;
+    });
 
    //-----------------------------------------------------------------------------------------------------------
 
@@ -187,5 +238,11 @@ export function createInteriorCamera({camera, canvas}){
     }
     };
 
-    return {enter, enterFixed, exit, update, controls};
+    return {enter, enterFixed, enterPOV, exit, update, controls,
+
+        get isPOV(){
+            return povActive;
+        }
+
+    };
 };
