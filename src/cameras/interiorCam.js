@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import { atan } from 'three/tsl';
 
-// Cam settings
+// Orbit Cam settings
 const ROTATE_SPEED = 0.2;
 const HORIZONTAL_LIM = 45;
 const VERTICAL_LIM = 8;
@@ -10,7 +11,12 @@ const MIN_DIST = 6.5;
 const RETURN_SPEED = 2;
 const RETURN_THRESHOLD = 0.001;
 
-export function createOrbitCamera({camera, canvas}){
+// POV cam settings
+const POV_ROT_SPEED = 0.003;
+const POV_HORIZONTAL_LIM = 45;
+const POV_VERTICAL_LIM = 10;
+
+export function createInteriorCamera({camera, canvas}){
 
     const controls = new OrbitControls(camera, canvas);
 
@@ -30,6 +36,21 @@ export function createOrbitCamera({camera, canvas}){
     let startAngle = 0;
     let startPolar = 0;
     let returning = false;
+
+    // POV Camera state
+    let povActive = false;
+    let povDragging = false;
+
+    let povStartX = 0;
+    let povStartY = 0;
+
+    let povYaw = 0;
+    let povPitch = 0;
+
+    let povMinYaw = 0;
+    let povMaxYaw = 0;
+    let povMinPitch = 0;
+    let povMaxPitch = 0;
 
     // Detect when dragging
     controls.addEventListener('start', () =>{
@@ -81,6 +102,8 @@ export function createOrbitCamera({camera, canvas}){
         controls.minAzimuthAngle = -Infinity;
         controls.maxAzimuthAngle = Infinity;
     };
+    
+   // Special cams -----------------------------------------------------------------------------------------------------------
 
     // Uses fixed camera
     function enterFixed(config){
@@ -93,6 +116,45 @@ export function createOrbitCamera({camera, canvas}){
     };
 
     // POV cam
+    function enterPOV(config = []){
+
+        controls.enabled = false;
+        returning = false;
+
+        povActive = true;
+        povDragging = false;
+
+        // Optional camera pos + look target
+        if(config.position) camera.position.copy(config.position);
+        if(config.target) camera.lookAt(config.target);
+
+        // Get start view direction
+        camera.position.order = 'YXZ';
+
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+
+        povYaw = Math.atan2(-dir.x, dir.z);
+        povPitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
+
+        // Set rotation lims
+        const horizontalLim = THREE.MathUtils.degToRad(config.horizontalLim ?? POV_HORIZONTAL_LIM);
+        const verticalLim = THREE.MathUtils.degToRad(config.verticalLim ?? POV_VERTICAL_LIM);
+
+        povMinPitch = povYaw - horizontalLim;
+        povMaxYaw = povYaw + horizontalLim;
+
+        povMinPitch = povPitch - verticalLim;
+        povMaxPitch = povPitch + verticalLim;
+
+        // Disable previous cam rotation
+        camera.rotation.set(povPitch, povYaw, 0, 'YXZ')
+    };
+
+    // Pointer listeners for POV
+    canvas.addEventListener('pointerdown')
+
+   //-----------------------------------------------------------------------------------------------------------
 
     // Update damping
     function update(dt){

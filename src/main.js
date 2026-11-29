@@ -6,7 +6,7 @@ import './style.scss'
 // Custom imps
 import {createStreetCamera} from './cameras/streetCam.js';
 import {createFreeCamera} from './cameras/freeCam.js';
-import {createOrbitCamera} from './cameras/interiorCam.js';
+import {createInteriorCamera} from './cameras/interiorCam.js';
 import {createHover} from './interactions/hover.js';
 import {createRaycasting} from './interactions/raycasting.js';
 import {createModelManager } from './systems/modelManager.js'
@@ -143,7 +143,7 @@ const streetCam = createStreetCamera({camera, locations, entranceLocations,
 });
 
 // Create interior cam
-const interiorCam = createOrbitCamera({camera, canvas});
+const interiorCam = createInteriorCamera({camera, canvas});
 
 // Raycasting
 const raycasting = createRaycasting({camera, canvas});
