@@ -32,7 +32,8 @@ export const interiors = {
     contact: {
         path: '/world_models/Interiors/telephone_interior.glb',
         camera: {
-            position: new THREE.Vector3(0.07, 1.52, 3.53),
+            type: 'fixed',
+            position: new THREE.Vector3(0.00, 1.32, 0.9),
             target: new THREE.Vector3(0.098, 0.807, -6.444)
         }
     }

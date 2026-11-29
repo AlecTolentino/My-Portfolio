@@ -376,7 +376,7 @@ function render() {
     }
 
     // Interior cam management
-    if(modelManager.isInside) interiorCam.update();
+    if(modelManager.isInside) interiorCam.update(dt);
 
     // Update hover animations and particles
     const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled;
@@ -519,7 +519,13 @@ async function enterInterior(location){
         raycasting.registerModel(interior);
 
         // Apply interior camera settings
-        interiorCam.enter(interiorConfig.camera);
+        if(interiorConfig.camera.type === 'fixed'){
+            interiorCam.enterFixed(interiorConfig.camera);
+        }
+        else{
+
+            interiorCam.enter(interiorConfig.camera);
+        }
 
         // Reveal interior
         await transition.fadeFromBlack();

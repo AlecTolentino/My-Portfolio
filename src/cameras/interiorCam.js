@@ -5,9 +5,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const ROTATE_SPEED = 0.2;
 const HORIZONTAL_LIM = 45;
 const VERTICAL_LIM = 8;
-const MIN_DIST = 40;
+const MIN_DIST = 6.5;
 
-const RETURN_SPEED = 0.01;
+const RETURN_SPEED = 2;
 const RETURN_THRESHOLD = 0.001;
 
 export function createOrbitCamera({camera, canvas}){
@@ -42,6 +42,8 @@ export function createOrbitCamera({camera, canvas}){
 
     // Use orbit cam
     function enter(config){
+
+        returning = false;
 
         camera.position.copy(config.position);
         controls.target.copy(config.target);
@@ -80,8 +82,20 @@ export function createOrbitCamera({camera, canvas}){
         controls.maxAzimuthAngle = Infinity;
     };
 
+    // Uses fixed camera
+    function enterFixed(config){
+
+        controls.enabled = false;
+        returning = false;
+
+        camera.position.copy(config.position);
+        camera.lookAt(config.target);
+    };
+
+    // POV cam
+
     // Update damping
-    function update(){
+    function update(dt){
         if(!controls.enabled) return;
 
         if(!returning){
@@ -93,12 +107,13 @@ export function createOrbitCamera({camera, canvas}){
         const camOffset = camera.position.clone().sub(controls.target);
         const camAngles = new THREE.Spherical().setFromVector3(camOffset);
 
-        // Calculate horizontal diff
+        // Calculate horizontal diff + speed
         const horizontalDiff = Math.atan2(Math.sin(startAngle - camAngles.theta), Math.cos(startAngle - camAngles.theta));
+        const returnSp = 1 - Math.exp(-RETURN_SPEED * dt);
 
         // Slowly return to start
-        camAngles.theta += horizontalDiff * RETURN_SPEED;
-        camAngles.phi += (startPolar - camAngles.phi) * RETURN_SPEED;
+        camAngles.theta += horizontalDiff * returnSp;
+        camAngles.phi += (startPolar - camAngles.phi) * returnSp;
 
         camOffset.setFromSpherical(camAngles);
         camera.position.copy(controls.target).add(camOffset);
@@ -110,5 +125,5 @@ export function createOrbitCamera({camera, canvas}){
     }
     };
 
-    return {enter, exit, update, controls};
+    return {enter, enterFixed, exit, update, controls};
 };
