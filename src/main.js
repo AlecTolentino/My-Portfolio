@@ -6,6 +6,7 @@ import './style.scss'
 // Custom imps
 import {createStreetCamera} from './cameras/streetCam.js';
 import {createFreeCamera} from './cameras/freeCam.js';
+import {createOrbitCamera} from './cameras/interiorCam.js';
 import {createHover} from './interactions/hover.js';
 import {createRaycasting} from './interactions/raycasting.js';
 import {createModelManager } from './systems/modelManager.js'
@@ -131,7 +132,7 @@ const socials = {
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0xbfd8f0);
 
-const camera = new THREE.PerspectiveCamera(68, 1, 3, 850);
+const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
 
 // Street cam controller
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
@@ -140,6 +141,9 @@ const streetCam = createStreetCamera({camera, locations, entranceLocations,
     onEntranceStart: (location) => {if(interiors[location]) transition.fadeToBlack();},
     onEntrance: (location) => enterInterior(location)
 });
+
+// Create interior cam
+const interiorCam = createOrbitCamera({camera, canvas});
 
 // Raycasting
 const raycasting = createRaycasting({camera, canvas});
@@ -371,6 +375,9 @@ function render() {
         streetCam.update(dt);
     }
 
+    // Interior cam management
+    if(modelManager.isInside) interiorCam.update(dt);
+
     // Update hover animations and particles
     const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled;
     hover.update(hoverBlocked || !experienceStarted);
@@ -512,8 +519,13 @@ async function enterInterior(location){
         raycasting.registerModel(interior);
 
         // Apply interior camera settings
-        camera.position.copy(interiorConfig.camera.position);
-        camera.lookAt(interiorConfig.camera.target);
+        if(interiorConfig.camera.type === 'fixed'){
+            interiorCam.enterFixed(interiorConfig.camera);
+        }
+        else{
+
+            interiorCam.enter(interiorConfig.camera);
+        }
 
         // Reveal interior
         await transition.fadeFromBlack();

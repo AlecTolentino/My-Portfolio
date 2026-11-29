@@ -6,7 +6,7 @@ export const interiors = {
         path: '/world_models/Interiors/arcade_interior.glb',
 
         camera: {
-            position: new THREE.Vector3(4.63, 2.48, 5.86),
+            position: new THREE.Vector3(4.83, 2.56, 6.1),
             target: new THREE.Vector3(0, 0.5, 0)
         }
     },
@@ -15,7 +15,7 @@ export const interiors = {
         path: '/world_models/Interiors/music_interior.glb',
 
         camera: {
-            position: new THREE.Vector3(-5.28, 2.6, 6.38),
+            position: new THREE.Vector3(-4.8, 2.41, 5.78),
             target: new THREE.Vector3(0.87, 0.13, -1.11)
         }
     },
@@ -24,7 +24,7 @@ export const interiors = {
         path: '/world_models/Interiors/badminton_interior.glb',
 
         camera: {
-            position: new THREE.Vector3(-5.36, 2.4, 5.73),
+            position: new THREE.Vector3(-5.21, 2.36, 5.57),
             target: new THREE.Vector3(1.83, 0.07, -1.22)
         }
     },
@@ -32,7 +32,8 @@ export const interiors = {
     contact: {
         path: '/world_models/Interiors/telephone_interior.glb',
         camera: {
-            position: new THREE.Vector3(0.07, 1.52, 3.53),
+            type: 'fixed',
+            position: new THREE.Vector3(0.00, 1.32, 0.9),
             target: new THREE.Vector3(0.098, 0.807, -6.444)
         }
     }

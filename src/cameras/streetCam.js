@@ -153,6 +153,16 @@ export function createStreetCamera({camera,locations,entranceLocations,
                     return;
                 }
 
+                // Get start rotation
+                const startRotation = camera.quaternion.clone();
+
+                // Calculate final camera rotation
+                const targetCamera = camera.clone();
+
+                targetCamera.position.set(entrance.x, entrance.y, entrance.z);
+                targetCamera.lookAt(entrance.x + forward.x * 100, entrance.y + forward.y * 100, entrance.z + forward.z * 100);
+                const endRotation = targetCamera.quaternion.clone();
+
                 // Part 2: Move towards building entrance ------------------------------------------------------------------------
                 isEntranceMove = true;
 
@@ -179,13 +189,10 @@ export function createStreetCamera({camera,locations,entranceLocations,
                     ease: "power2.inOut",
 
                     // Keep the camera looking in the same direction during the approach
-                    onUpdate: () => {
-                        
-                        camera.lookAt(
-                            entrance.x + forward.x * 100,
-                            entrance.y + forward.y * 100,
-                            entrance.z + forward.z * 100
-                        );
+                    onUpdate: function()  {
+
+                        const progress = this.progress();
+                        camera.quaternion.copy(startRotation).slerp(endRotation, progress);
                     }
                 });
 

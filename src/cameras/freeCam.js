@@ -5,7 +5,7 @@ export function createFreeCamera({camera, canvas, onDisable}) {
 
     // SETTINGS
     let speed = 20;
-    const SPEED_CHANGE = 5;
+    const SPEED_CHANGE = 2;
     const MIN_SPEED = 5;
     const MAX_SPEED = 100;
     const SENSITIVITY = 0.002;
