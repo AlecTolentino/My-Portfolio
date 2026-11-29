@@ -240,15 +240,13 @@ html, body {
   align-items: center;
   justify-content: center;
 
-  background: #e9ddff;
-  color: #59358f;
-
-  border: 2px solid #b99be8;
+  background: #d9edff;
+  border: 2px solid #82bfff;
   border-radius: 15px;
 
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.2),
-    0 0 12px rgba(185, 155, 232, 0.25);
+    0 0 12px rgba(80, 165, 255, 0.25);
 
   cursor: pointer;
   touch-action: none;
@@ -265,11 +263,10 @@ html, body {
     background 0.2s ease,
     box-shadow 0.2s ease;
 
-  span {
-    font-family: Arial, sans-serif;
-    font-size: 27px;
-    line-height: 1;
-    transform: translateY(-1px);
+  img {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
   }
 
   &.visible {
@@ -279,14 +276,14 @@ html, body {
     transform: translateX(0) scale(1);
   }
 
-  &:hover{
-    background: #dac6ff;
+  &:hover {
+    background: #b9ddff;
     box-shadow:
       0 4px 14px rgba(0, 0, 0, 0.2),
-      0 0 18px rgba(185, 155, 232, 0.5);
+      0 0 18px rgba(80, 165, 255, 0.5);
   }
 
-  &:active{
+  &:active {
     transform: scale(0.92);
   }
 }

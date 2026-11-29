@@ -28,6 +28,9 @@ const startButton = document.querySelector('#start-button');
 
 loadingScreen.style.visibility = 'visible';
 
+// Back button
+const backButton = document.querySelector('#back-button');
+
 // Loading progress
 let experienceStarted = false;
 let loadingComplete = false;
@@ -147,6 +150,16 @@ const streetCam = createStreetCamera({camera, locations, entranceLocations,
             dragged = false;
             
             interiorCam.enterPOV();
+            toggleVisibleBack(true);
+            return;
+        }
+
+        if(location === 'tools_platforms'){
+
+            isDragging = false;
+            dragged = false;
+
+            toggleVisibleBack(true);
             return;
         }
 
@@ -541,6 +554,7 @@ async function enterInterior(location){
 
         // Reveal interior
         await transition.fadeFromBlack();
+        toggleVisibleBack(true);
 
         console.log('Entered interior:', location);
     }
@@ -549,6 +563,52 @@ async function enterInterior(location){
         await transition.fadeFromBlack();
     }
 };
+
+// Return to street
+backButton.addEventListener('click', async (e) => {
+
+    e.stopPropagation();
+    if(!backButton.classList.contains('visible') || transition.isTransitioning) return;
+
+    playSound("click");
+
+    await transition.run(async () => {
+
+        // Disable interior cam
+        interiorCam.exit();
+
+        // Remove interior, restore street
+        modelManager.exitInterior();
+
+        // Restore street interaction
+        hover.setActiveModel(street);
+        raycasting.registerModel(street);
+
+        // Reset street cam
+        streetCam.setAtEntrance(false);
+
+        // Reset pointer state
+        isDragging = false;
+        dragged = false;
+
+        // Reset cursor
+        document.body.style.cursor = 'default';
+
+        // Hide button
+        toggleVisibleBack(false);
+    });
+
+
+});
+
+// Prevent button clicks from triggering street interactions
+backButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+backButton.addEventListener('pointerup', (e) => e.stopPropagation());
+
+// Show / hide back button
+function toggleVisibleBack(visible){
+    backButton.classList.toggle('visible', visible);
+}
 
 // Cam position helper  -------------------------------------------------------------------------------------
 const DEBUC_CAM = true;
