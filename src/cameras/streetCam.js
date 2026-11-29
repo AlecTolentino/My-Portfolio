@@ -43,7 +43,6 @@ export function createStreetCamera({camera,locations,entranceLocations,
 
     // Camera movement easing
     const camEase = (t) => {
-
         const c = 0.35;
         if(t < c) return 0.5 * (t / c) ** 2;
 
@@ -54,7 +53,7 @@ export function createStreetCamera({camera,locations,entranceLocations,
     // Update normal street camera position
     function update(dt){
 
-        if(isEntranceMove || isAtEntrance) return;
+        if(isNavigating || isEntranceMove || isAtEntrance) return;
         curCamPos += (targetCamPos - curCamPos) * (1 - Math.exp(-SMOOTH * dt));
 
         camera.position.set(210, 72, -curCamPos);
@@ -100,6 +99,8 @@ export function createStreetCamera({camera,locations,entranceLocations,
     // Navigate to a location
     function navigateTo(location){
 
+        onNavigate();
+
         isNavigating = true;
         isAtEntrance = false;
         isEntranceMove = false;
@@ -113,7 +114,7 @@ export function createStreetCamera({camera,locations,entranceLocations,
         gsap.killTweensOf(camera.position);
 
         const distance = Math.abs(navDest - curCamPos);
-        const duration = Math.max(0.5, distance / 300);
+        const duration = Math.max(0.5, distance / 450);
 
         // Skip stage 1 if already at the destination
         if(Math.abs(curCamPos - navDest) < 0.5){
@@ -126,7 +127,7 @@ export function createStreetCamera({camera,locations,entranceLocations,
         }
 
         // Stage 1 travel
-        gsap.to(navTrip, {pos: navDest, duration, ease: "power2.inOut",
+        gsap.to(navTrip, {pos: navDest, duration, ease: camEase,
 
             onUpdate: () => {
 

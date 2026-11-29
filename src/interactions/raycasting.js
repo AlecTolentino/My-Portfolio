@@ -8,7 +8,7 @@ export function createRaycasting({camera, canvas}){
     const  rayCastObjects = [];
 
     // Detect mouse hover on interactables
-    function detectHover(e){
+    function detectHover(e, filter = () => true){
 
         const rect = canvas.getBoundingClientRect();
 
@@ -19,9 +19,11 @@ export function createRaycasting({camera, canvas}){
 
         const hits = raycaster.intersectObjects(rayCastObjects, true);
 
-        if(!hits.length) return null;
+        // Find  first hit that is allowed to be interacted with
+        const hit = hits.find(hit => filter(hit.object.userData.target));
+        if(!hit) return null;
 
-        return hits[0].object.userData.target || null;
+        return hit.object.userData.target || null;
     };
 
     // Detect raycast objects from model
