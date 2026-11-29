@@ -1,40 +1,113 @@
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+// Cam settings
+const ROTATE_SPEED = 0.2;
+const HORIZONTAL_LIM = 45;
+const VERTICAL_LIM = 8;
+const MIN_DIST = 40;
+
+const RETURN_SPEED = 0.01;
+const RETURN_THRESHOLD = 0.001;
 
 export function createOrbitCamera({camera, canvas}){
 
     const controls = new OrbitControls(camera, canvas);
 
     controls.enabled = false;
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
+    controls.enableDamping = false;
+
+    // Cam movement resistance
+    controls.rotateSpeed = ROTATE_SPEED;
 
     // Prevent the camera from moving sideways
     controls.enablePan = false;
 
     // Allow zooming
     controls.enableZoom = true;
-    controls.minDistance = 2;
-    controls.maxDistance = 9;
+    controls.minDistance = MIN_DIST;
 
-    // Limit vertical rotation
-    controls.minPolarAngle = 0.4;
-    controls.maxPolarAngle = 1.8;
+    let startAngle = 0;
+    let startPolar = 0;
+    let returning = false;
 
+    // Detect when dragging
+    controls.addEventListener('start', () =>{
+        returning = false;
+    });
+
+    controls.addEventListener('end', () => {
+        returning = true;
+    });
+
+    // Use orbit cam
     function enter(config){
 
-        camera.position.set.copy(config.position);
+        camera.position.copy(config.position);
         controls.target.copy(config.target);
 
-        controls.enabled = true;
         controls.update();
+
+        // Prevent zoom out
+        controls.maxDistance = camera.position.distanceTo(controls.target);
+        controls.minDistance = MIN_DIST;
+
+        // Store original cam angles
+        startAngle = controls.getAzimuthalAngle();
+        startPolar = controls.getPolarAngle(); 
+
+        // Restrict horiztonal rotation
+        const angleLim = THREE.MathUtils.degToRad(HORIZONTAL_LIM);
+        controls.minAzimuthAngle= startAngle - angleLim;
+        controls.maxAzimuthAngle = startAngle + angleLim;
+
+        // Restrict vertical rotation around start angle
+        const verticalLim = THREE.MathUtils.degToRad(VERTICAL_LIM);
+        controls.minPolarAngle = startPolar - verticalLim;
+        controls.maxPolarAngle = startPolar + verticalLim;
+
+        // Apply restrictions 
+        controls.update();
+        controls.enabled = true;
     };
 
+    // Disable orbit control + exit interior
     function exit(){
         controls.enabled = false;
+
+        // Remove horizontal rotation
+        controls.minAzimuthAngle = -Infinity;
+        controls.maxAzimuthAngle = Infinity;
     };
 
+    // Update damping
     function update(){
-        if(controls.enabled) controls.update();
+        if(!controls.enabled) return;
+
+        if(!returning){
+
+            controls.update();
+            return;
+        }
+
+        const camOffset = camera.position.clone().sub(controls.target);
+        const camAngles = new THREE.Spherical().setFromVector3(camOffset);
+
+        // Calculate horizontal diff
+        const horizontalDiff = Math.atan2(Math.sin(startAngle - camAngles.theta), Math.cos(startAngle - camAngles.theta));
+
+        // Slowly return to start
+        camAngles.theta += horizontalDiff * RETURN_SPEED;
+        camAngles.phi += (startPolar - camAngles.phi) * RETURN_SPEED;
+
+        camOffset.setFromSpherical(camAngles);
+        camera.position.copy(controls.target).add(camOffset);
+        camera.lookAt(controls.target);
+
+    // Stop when close
+    if(Math.abs(horizontalDiff) < RETURN_THRESHOLD && Math.abs(startPolar - camAngles.phi) <  RETURN_THRESHOLD){
+        returning = false;
+    }
     };
 
     return {enter, exit, update, controls};

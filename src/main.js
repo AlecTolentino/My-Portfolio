@@ -132,7 +132,7 @@ const socials = {
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0xbfd8f0);
 
-const camera = new THREE.PerspectiveCamera(68, 1, 3, 850);
+const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
 
 // Street cam controller
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
