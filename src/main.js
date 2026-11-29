@@ -37,6 +37,7 @@ const LOAD_DURATION = 2;
 const FINAL_PROGRESS_DURATION = 0.8;
 let finalProgressStart = null;
 const loadingStartTime = performance.now();
+const FADE_FROM_BLACK_TIME = 0.45;
 
 // Random progress milestones
 const loadMilestones = [
@@ -304,7 +305,7 @@ gltfLoader.setDRACOLoader(dracoLoader);
 const modelManager = createModelManager({scene, gltfLoader});
 
 // Scene transition
-const transition = createTransitions({duration: 0.6});
+const transition = createTransitions({duration: FADE_FROM_BLACK_TIME});
 
 // TEMP DAYLIGHT ------------------------------------------------------------------------------------
 
