@@ -68,6 +68,16 @@ export function createInteriorCamera({camera, canvas}){
         camera.position.copy(config.position);
         controls.target.copy(config.target);
 
+        // Reset previous building's zoom restrictions
+        controls.maxDistance = Infinity;
+        controls.minDistance = MIN_DIST;
+
+        // Reset previous building's rotation restrictions
+        controls.minAzimuthAngle = -Infinity;
+        controls.maxAzimuthAngle = Infinity;
+        controls.minPolarAngle = 0;
+        controls.maxPolarAngle = Math.PI;
+
         controls.update();
 
         // Prevent zoom out
