@@ -12,7 +12,7 @@ const RETURN_THRESHOLD = 0.001;
 
 // POV cam settings
 const POV_ROT_SPEED = 0.003;
-const POV_HORIZONTAL_LIM = 50;
+const POV_HORIZONTAL_LIM = 45;
 const POV_VERTICAL_LIM = 20;
 
 export function createInteriorCamera({camera, canvas}){
@@ -67,6 +67,16 @@ export function createInteriorCamera({camera, canvas}){
 
         camera.position.copy(config.position);
         controls.target.copy(config.target);
+
+        // Reset previous building's zoom restrictions
+        controls.maxDistance = Infinity;
+        controls.minDistance = MIN_DIST;
+
+        // Reset previous building's rotation restrictions
+        controls.minAzimuthAngle = -Infinity;
+        controls.maxAzimuthAngle = Infinity;
+        controls.minPolarAngle = 0;
+        controls.maxPolarAngle = Math.PI;
 
         controls.update();
 

@@ -28,6 +28,9 @@ const startButton = document.querySelector('#start-button');
 
 loadingScreen.style.visibility = 'visible';
 
+// Back button
+const backButton = document.querySelector('#back-button');
+
 // Loading progress
 let experienceStarted = false;
 let loadingComplete = false;
@@ -63,6 +66,7 @@ const sizes = {
 
 let street = null;
 let lastFrameTime = performance.now();
+let activeStructureEntrance = null;
 
 // Movement vars
 let isDragging = false;
@@ -99,9 +103,9 @@ const loc_entrance_coords = {
 const entranceLocations = {
 
     // Standard buildings
-    projects: getEntrancePos('projects'),
-    experience: getEntrancePos('experience'),
-    skills: getEntrancePos('skills'),
+    projects: getEntrancePos("projects"),
+    experience: getEntrancePos("experience"),
+    skills: getEntrancePos("skills"),
 
     // Special cases
     about: {
@@ -138,18 +142,33 @@ const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
 
     onNavigate: () => playSound("click"),
-    onEntranceStart: (location) => {if(interiors[location]) transition.fadeToBlack();},
+    onEntranceStart: (location) => {if(interiors[location]?.path) transition.fadeToBlack();},
     onEntrance: (location) => {
 
-        if(location === 'about'){
+        if(location === "about"){
 
             isDragging = false;
             dragged = false;
+
+            activeStructureEntrance = "about";
             
             interiorCam.enterPOV();
+            toggleVisibleBack(true);
             return;
         }
 
+        if(location === "tools_platforms"){
+
+            isDragging = false;
+            dragged = false;
+
+            activeStructureEntrance = "tools_platforms"
+
+            toggleVisibleBack(true);
+            return;
+        }
+
+        activeStructureEntrance = null;
         enterInterior(location);
     }
 });
@@ -181,7 +200,7 @@ const freeCamera = DEV_MODE ?  createFreeCamera({camera, canvas,
 window.addEventListener("wheel", (e) => {
 
     e.preventDefault();
-    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !experienceStarted) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || modelManager.isInside || activeStructureEntrance || !experienceStarted) return;
     streetCam.scroll(e.deltaY);
 
 }, {passive:false});
@@ -189,7 +208,7 @@ window.addEventListener("wheel", (e) => {
 // Immediate Mouse/touch click
 window.addEventListener("pointerdown", (e) => {
 
-    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !experienceStarted) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || modelManager.isInside || activeStructureEntrance || !experienceStarted) return;
 
     dragged = false
     isDragging = true;
@@ -208,9 +227,9 @@ window.addEventListener("pointermove", (e) => {
     }
 
     // Hover detection
-    if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && !interiorCam.isPOV && e.pointerType !== "touch"){
+    if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && !interiorCam.isPOV && !modelManager.isInside && e.pointerType !== "touch"){
 
-        const target = raycasting.detectHover(e);
+        const target = raycasting.detectHover(e, isRaycastAllowed);
 
         // Update hovered object
         hover.setHovered(target);
@@ -218,7 +237,7 @@ window.addEventListener("pointermove", (e) => {
     }
 
     // Prevent unnecessary movement
-    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !isDragging) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || modelManager.isInside || activeStructureEntrance || !isDragging) return;
 
     // Finger movement threshold
     const threshold = e.pointerType === "touch" ? 10 : 3;
@@ -237,9 +256,9 @@ window.addEventListener("pointerup", (e) => {
     if(!experienceStarted) return;
 
     isDragging = false;
-    if(!street || dragged || streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV) return;
+    if(!street || dragged || streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || modelManager.isInside || activeStructureEntrance) return;
 
-    const target = raycasting.detectHover(e);
+    const target = raycasting.detectHover(e, isRaycastAllowed);
 
     if(e.pointerType === "touch"){
 
@@ -278,7 +297,7 @@ window.addEventListener("pointercancel", () => {
 window.addEventListener("keydown", (e) => {
 
     // Prevent unnecessary movement
-    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || !experienceStarted) return;
+    if(streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || modelManager.isInside || activeStructureEntrance || !experienceStarted) return;
 
     if(e.key === "ArrowRight") streetCam.moveBy(1);
     if(e.key === "ArrowLeft") streetCam.moveBy(-1);
@@ -541,6 +560,7 @@ async function enterInterior(location){
 
         // Reveal interior
         await transition.fadeFromBlack();
+        toggleVisibleBack(true);
 
         console.log('Entered interior:', location);
     }
@@ -549,6 +569,89 @@ async function enterInterior(location){
         await transition.fadeFromBlack();
     }
 };
+
+function isRaycastAllowed(target){
+
+    if(!target) return false;
+    const name = target.name.toLowerCase();
+
+    // Disable vending machine and tp box
+    if(activeStructureEntrance === "tools_platforms"){
+        if(name.startsWith("tools_platforms") || name.startsWith("contact")) return false;
+    }
+
+    // FUTURE allo vening machine parts to be interacted ith onlt while in entrance
+    /* if(name.includes("_vRaycaster")){
+            return activeStructureEntrance === "tools_platforms";
+    }
+    */
+
+    return true;
+};
+
+// Return to street
+backButton.addEventListener('click', async (e) => {
+
+    e.stopPropagation();
+    if(!backButton.classList.contains('visible') || transition.isTransitioning || streetCam.isNavigating || freeCamera?.enabled) return;
+
+    playSound("click");
+
+    if(activeStructureEntrance){
+
+        const location = activeStructureEntrance;
+        toggleVisibleBack(false);
+
+        // Disable pov
+        if(location === "about") interiorCam.exit();
+
+        await streetCam.returnFromEntrance();
+        activeStructureEntrance = null;
+        
+        isDragging = false;
+        dragged = false;
+
+        document.body.style.cursor = "default";
+        return;
+    }
+
+    await transition.run(async () => {
+
+        // Disable interior cam
+        interiorCam.exit();
+
+        // Remove interior, restore street
+        modelManager.exitInterior();
+
+        // Restore street interaction
+        hover.setActiveModel(street);
+        raycasting.registerModel(street);
+
+        // Reset street cam
+        streetCam.setAtEntrance(false);
+
+        // Reset pointer state
+        isDragging = false;
+        dragged = false;
+
+        // Reset cursor
+        document.body.style.cursor = "default";
+
+        // Hide button
+        toggleVisibleBack(false);
+    });
+
+
+});
+
+// Prevent button clicks from triggering street interactions
+backButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+backButton.addEventListener('pointerup', (e) => e.stopPropagation());
+
+// Show / hide back button
+function toggleVisibleBack(visible){
+    backButton.classList.toggle('visible', visible);
+}
 
 // Cam position helper  -------------------------------------------------------------------------------------
 const DEBUC_CAM = true;
