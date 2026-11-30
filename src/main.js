@@ -354,7 +354,29 @@ scene.add(skyFill, sun);
 
 gltfLoader.load('/world_models/Main_street.glb', (gltf) => {
 
-    street = gltf.scene;
+    gltf.scene.updateMatrixWorld(true);
+    const roadBox = new THREE.Box3();
+    let foundRoad = false;
+
+    gltf.scene.traverse((obj) => {
+        if(obj.name.includes("Road_") && !obj.name.includes("Road_Paint")){
+
+            const box = new THREE.Box3().setFromObject(obj);
+            roadBox.union(box);
+            foundRoad = true;
+        }
+    });
+
+    if(!foundRoad){
+        console.error("No found road");
+        return;
+    }
+
+    const roadLen = roadBox.max.z - roadBox.min.z;
+    streetCam.setModelBounds(roadBox.min.z, roadBox.max.z);
+
+    street = createLoop(gltf.scene, roadLen);
+    //street = gltf.scene;
 
     // Register clickable objects
     raycasting.registerModel(street);
@@ -519,6 +541,27 @@ function getEntrancePos(location){
 };
 
 // HELPERS ------------------------------------------------------------------------------------------------------------
+// Create looping street
+function createLoop(model, repeatDistance){
+
+    const group = new THREE.Group();
+
+    // Before, og, after
+    const offsets = [repeatDistance, 0, -repeatDistance];
+    offsets.forEach(offset => {
+
+        const copy = offset === 0 ? model : model.clone(true);
+        const section = new THREE.Group();
+
+        section.position.z = offset;
+        section.add(copy);
+
+        group.add(section);
+    });
+
+    return group;
+};
+
 
 // Move camera to locations
 window.navTo = function(location){

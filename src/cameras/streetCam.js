@@ -20,8 +20,10 @@ export function createStreetCamera({camera,locations,entranceLocations,
     const SCROLL_SPEED = 0.3;
     const KEY_MOVE = 40;
 
-    const roadStart = 90;
-    const roadEnd = 2255;
+    let roadStart = 0;
+    let roadEnd = 0;
+    let roadLen = 1;
+    let roadBoundsReady = false;
 
     const forward = new THREE.Vector3(
         -Math.cos(PITCH) * Math.cos(YAW),
@@ -41,6 +43,29 @@ export function createStreetCamera({camera,locations,entranceLocations,
 
     const ENTRANCE_FADE_DELAY = 0.4;
 
+    // Controls --------------------------------------------------------------------------------
+
+    // Scroll along the street
+    function scroll(deltaY){
+
+        gsap.killTweensOf(navTrip);
+        targetCamPos = wrapPosition(targetCamPos + deltaY * SCROLL_SPEED)
+    };
+
+    // Drag along the street
+    function drag(delta){
+        targetCamPos = wrapPosition(targetCamPos + delta);
+    };
+
+    // Move using arrow keys
+    function moveBy(direction){
+
+        gsap.killTweensOf(navTrip);
+        targetCamPos = wrapPosition(targetCamPos + direction * KEY_MOVE)
+    };
+
+    // Helpers -------------------------------------------------------------------------------------
+
     // Camera movement easing
     const camEase = (t) => {
         const c = 0.35;
@@ -53,44 +78,24 @@ export function createStreetCamera({camera,locations,entranceLocations,
     // Update normal street camera position
     function update(dt){
 
-        if(isNavigating || isEntranceMove || isAtEntrance) return;
-        curCamPos += (targetCamPos - curCamPos) * (1 - Math.exp(-SMOOTH * dt));
+        // Dont update while navigating or inside structure
+        if(!roadBoundsReady || isNavigating || isEntranceMove || isAtEntrance) return;
 
+        // Move to target using shortest dist
+        const delta = getShortestDir(curCamPos, targetCamPos);
+        curCamPos = wrapPosition(curCamPos + delta * (1 - Math.exp(-SMOOTH *  dt)));
+
+        // Update cam pos + view dir
         camera.position.set(210, 72, -curCamPos);
         const lookTarget = camera.position.clone().addScaledVector(forward, 100);
 
         camera.lookAt(lookTarget);
     };
 
-    // Scroll along the street
-    function scroll(deltaY){
-
-        gsap.killTweensOf(navTrip);
-        targetCamPos += deltaY * SCROLL_SPEED;
-
-        targetCamPos = THREE.MathUtils.clamp(targetCamPos, roadStart, roadEnd);
-    };
-
-    // Drag along the street
-    function drag(delta){
-
-        targetCamPos += delta;
-        targetCamPos = THREE.MathUtils.clamp(targetCamPos, roadStart, roadEnd);
-    };
-
-    // Move using arrow keys
-    function moveBy(direction){
-
-        gsap.killTweensOf(navTrip);
-        targetCamPos += direction * KEY_MOVE;
-
-        targetCamPos = THREE.MathUtils.clamp(targetCamPos, roadStart, roadEnd);
-    };
-
     // Synchronise after free camera is disabled
     function syncPosition(){
 
-        curCamPos = -camera.position.z;
+        curCamPos = wrapPosition(-camera.position.z);
         targetCamPos = curCamPos;
 
         camera.rotation.order = "XYZ";
@@ -105,19 +110,25 @@ export function createStreetCamera({camera,locations,entranceLocations,
         isAtEntrance = false;
         isEntranceMove = false;
 
+        // Reset camera
         camera.position.set(210, 72, -curCamPos);
 
-        navDest = locations[location];
+        // Get destination
+        navDest = wrapPosition(locations[location]);
         navTrip.pos = curCamPos;
+
+        const navShortest = getShortestDir(curCamPos, navDest);
+        const navEnd = curCamPos + navShortest;
 
         gsap.killTweensOf(navTrip);
         gsap.killTweensOf(camera.position);
 
-        const distance = Math.abs(navDest - curCamPos);
+        // Base travel duration
+        const distance = Math.abs(navShortest);
         const duration = Math.max(0.5, distance / 450);
 
         // Skip stage 1 if already at the destination
-        if(Math.abs(curCamPos - navDest) < 0.5){
+        if(Math.abs(navShortest) < 0.5){
 
             curCamPos = navDest;
             targetCamPos = navDest;
@@ -127,11 +138,11 @@ export function createStreetCamera({camera,locations,entranceLocations,
         }
 
         // Stage 1 travel
-        gsap.to(navTrip, {pos: navDest, duration, ease: camEase,
+        gsap.to(navTrip, {pos: navEnd, duration, ease: camEase,
 
             onUpdate: () => {
 
-                curCamPos = navTrip.pos;
+                curCamPos = wrapPosition(navTrip.pos);
                 camera.position.z = -curCamPos;
             },
             onComplete: () => {
@@ -150,11 +161,13 @@ export function createStreetCamera({camera,locations,entranceLocations,
 
         const entrance = entranceLocations[location];
 
+        // Cancel if no entrance exists
         if(!entrance){
             isNavigating = false;
             return;
         }
 
+        // Reset camera pos + view
         camera.position.set(210, 72, -curCamPos);
 
         const lookTarg = camera.position.clone().addScaledVector(forward, 100);
@@ -258,6 +271,38 @@ export function createStreetCamera({camera,locations,entranceLocations,
         });
     };
 
+    // Wrap position around street
+    function wrapPosition(pos){
+        return roadStart + THREE.MathUtils.euclideanModulo(pos - roadStart, roadLen)
+    };
+
+    // Find shortest direction between 2 points
+    function getShortestDir(from, to){
+
+        let delta = to - from;
+
+        if(delta > roadLen / 2) delta -= roadLen;
+        else if(delta < -roadLen / 2) delta += roadLen;
+
+        return delta;
+    };
+
+    // Set model boundaries
+    function setModelBounds(minZ, maxZ){
+
+        // Convert coords to cam coords
+        roadStart = -maxZ;
+        roadEnd = -minZ;
+        roadLen = roadEnd - roadStart;
+
+        roadBoundsReady = true;
+
+        curCamPos = wrapPosition(curCamPos);
+        targetCamPos = curCamPos;
+
+        console.log('Street camera boundaries:', {start: roadStart, end: roadEnd,length: roadLen});
+    }
+
     // Return public controls
     return {
         update,
@@ -267,6 +312,7 @@ export function createStreetCamera({camera,locations,entranceLocations,
         navigateTo,
         syncPosition,
         returnFromEntrance,
+        setModelBounds,
 
         get isNavigating(){
             return isNavigating;
