@@ -618,7 +618,7 @@ export function createHover({scene, camera}){
         const modelRecords = new Set();
         model.traverse((obj) => {
 
-            if(obj.name.includes(HOVER_TAG) && !hoverObjs.has(obj)){
+            if(obj.name.includes(HOVER_TAG) && !obj.name.endsWith('_I') && !hoverObjs.has(obj)){
 
                 const record = buildRecord(obj, particles);
                 hoverObjs.set(obj, record);

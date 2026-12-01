@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { JoltPhysics } from 'three/examples/jsm/Addons.js';
+
+let lastInteriorTarget = null;
 
 export function createRaycasting({camera, canvas}){
 
@@ -21,9 +24,28 @@ export function createRaycasting({camera, canvas}){
 
         // Find  first hit that is allowed to be interacted with
         const hit = hits.find(hit => filter(hit.object.userData.target));
-        if(!hit) return null;
 
-        return hit.object.userData.target || null;
+        if(!hit){
+
+            lastInteriorTarget = null;
+            return null;
+        }
+
+        const target = hit.object.userData.target || null;
+
+        // Detetc interior
+        if(target?.name.endsWith("_I")){
+            if(target !== lastInteriorTarget){
+                console.log('Interior interactable:', target.name);
+            }
+
+                lastInteriorTarget = target;
+        }
+        else{
+            lastInteriorTarget = null;
+        }
+
+        return target;
     };
 
     // Detect raycast objects from model

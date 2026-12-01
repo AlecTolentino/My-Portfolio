@@ -355,6 +355,14 @@ scene.add(skyFill, sun);
 gltfLoader.load('/world_models/Main_street.glb', (gltf) => {
 
     gltf.scene.updateMatrixWorld(true);
+
+    // Hide hitboxes
+    gltf.scene.traverse((obj) => {
+        if (obj.isMesh && obj.name.includes("_Hitbox")) {
+            obj.visible = false;
+        }
+    });
+
     const roadBox = new THREE.Box3();
     let foundRoad = false;
 
