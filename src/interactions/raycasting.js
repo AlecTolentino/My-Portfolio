@@ -21,6 +21,7 @@ export function createRaycasting({camera, canvas}){
 
         // Find  first hit that is allowed to be interacted with
         const hit = hits.find(hit => filter(hit.object.userData.target));
+
         if(!hit) return null;
 
         return hit.object.userData.target || null;
@@ -35,11 +36,25 @@ export function createRaycasting({camera, canvas}){
         model.traverse((child) => {
             
             if(child.name.includes("Raycaster")){
-                rayCastObjects.push(child);
 
-                child.traverse((part) => {
+                rayCastObjects.push(child);
+                let interiorHitboxName = null;
+                
+                function inspect(part){
+
+                    // Don't inspect other raycast hierarchy
+                    if(part !== child && part.name.includes("Raycaster")) return;
                     part.userData.target = child;
-                });
+
+                    if(part.isMesh && part.name.toLowerCase().includes("hitbox_i")) interiorHitboxName = part.name.toLowerCase();
+                    part.children.forEach(inspect);
+                }
+
+                inspect(child);
+
+                // Store if raycaster is interior
+                child.userData.isInteriorInteractable = interiorHitboxName !== null;
+                child.userData.interiorHitboxName = interiorHitboxName;
             }
         });
     };

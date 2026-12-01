@@ -227,7 +227,7 @@ window.addEventListener("pointermove", (e) => {
     }
 
     // Hover detection
-    if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && !interiorCam.isPOV && !modelManager.isInside && e.pointerType !== "touch"){
+        if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && e.pointerType !== "touch"){
 
         const target = raycasting.detectHover(e, isRaycastAllowed);
 
@@ -256,8 +256,18 @@ window.addEventListener("pointerup", (e) => {
     if(!experienceStarted) return;
 
     isDragging = false;
-    if(!street || dragged || streetCam.isNavigating || freeCamera?.enabled || interiorCam.isPOV || modelManager.isInside || activeStructureEntrance) return;
 
+    // None interior scene handling
+    if(interiorCam.isPOV || activeStructureEntrance){
+        
+        const target = raycasting.detectHover(e, isRaycastAllowed);
+        if(target) console.log("Clicked interior: ", target.name);
+
+        return;
+    }
+
+    // Ignore invalid interactions
+    if(!street || dragged || streetCam.isNavigating || freeCamera?.enabled || modelManager.isInside ) return;
     const target = raycasting.detectHover(e, isRaycastAllowed);
 
     if(e.pointerType === "touch"){
@@ -350,11 +360,41 @@ const sun = new THREE.DirectionalLight(0xfff1df, 1.8);
 sun.position.set(100, 200, 80);
 scene.add(skyFill, sun);
 
-// Street  visuals etc ------------------------------------------------------------------------------------
+// Street  visuals etc ----------------------------------------------------------------------------------------------------------------------
 
 gltfLoader.load('/world_models/Main_street.glb', (gltf) => {
 
-    street = gltf.scene;
+    gltf.scene.updateMatrixWorld(true);
+
+    // Hide hitboxes
+    gltf.scene.traverse((obj) => {
+        if (obj.isMesh && obj.name.includes("_Hitbox")) {
+            obj.visible = false;
+        }
+    });
+
+    const roadBox = new THREE.Box3();
+    let foundRoad = false;
+
+    gltf.scene.traverse((obj) => {
+        if(obj.name.includes("Road_") && !obj.name.includes("Road_Paint")){
+
+            const box = new THREE.Box3().setFromObject(obj);
+            roadBox.union(box);
+            foundRoad = true;
+        }
+    });
+
+    if(!foundRoad){
+        console.error("No found road");
+        return;
+    }
+
+    const roadLen = roadBox.max.z - roadBox.min.z;
+    streetCam.setModelBounds(roadBox.min.z, roadBox.max.z);
+
+    street = createLoop(gltf.scene, roadLen);
+    //street = gltf.scene;
 
     // Register clickable objects
     raycasting.registerModel(street);
@@ -410,7 +450,7 @@ function render() {
     if(modelManager.isInside) interiorCam.update(dt);
 
     // Update hover animations and particles
-    const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled || interiorCam.isPOV;
+    const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled;
     hover.update(hoverBlocked || !experienceStarted);
 
     renderer.render(scene, camera);
@@ -519,6 +559,26 @@ function getEntrancePos(location){
 };
 
 // HELPERS ------------------------------------------------------------------------------------------------------------
+// Create looping street
+function createLoop(model, repeatDistance){
+
+    const group = new THREE.Group();
+
+    // Before, og, after
+    const offsets = [repeatDistance, 0, -repeatDistance];
+    offsets.forEach(offset => {
+
+        const copy = offset === 0 ? model : model.clone(true);
+        const section = new THREE.Group();
+
+        section.position.z = offset;
+        section.add(copy);
+
+        group.add(section);
+    });
+
+    return group;
+};
 
 // Move camera to locations
 window.navTo = function(location){
@@ -573,18 +633,18 @@ async function enterInterior(location){
 function isRaycastAllowed(target){
 
     if(!target) return false;
+
     const name = target.name.toLowerCase();
+    const isInterior = target.userData.isInteriorInteractable;
 
-    // Disable vending machine and tp box
-    if(activeStructureEntrance === "tools_platforms"){
-        if(name.startsWith("tools_platforms") || name.startsWith("contact")) return false;
-    }
+    // If inside LOADED interior allow interactable
+    if(modelManager.isInside) return true;
 
-    // FUTURE allo vening machine parts to be interacted ith onlt while in entrance
-    /* if(name.includes("_vRaycaster")){
-            return activeStructureEntrance === "tools_platforms";
-    }
-    */
+    // Sushi and restaurant interior interaction
+    if(activeStructureEntrance) return isInterior;
+
+    // On streeet interior unavailable
+    if(isInterior) return false;
 
     return true;
 };
