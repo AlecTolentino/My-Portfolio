@@ -1,7 +1,4 @@
 import * as THREE from 'three';
-import { JoltPhysics } from 'three/examples/jsm/Addons.js';
-
-let lastInteriorTarget = null;
 
 export function createRaycasting({camera, canvas}){
 
@@ -25,27 +22,9 @@ export function createRaycasting({camera, canvas}){
         // Find  first hit that is allowed to be interacted with
         const hit = hits.find(hit => filter(hit.object.userData.target));
 
-        if(!hit){
+        if(!hit) return null;
 
-            lastInteriorTarget = null;
-            return null;
-        }
-
-        const target = hit.object.userData.target || null;
-
-        // Detetc interior
-        if(target?.name.endsWith("_I")){
-            if(target !== lastInteriorTarget){
-                console.log('Interior interactable:', target.name);
-            }
-
-                lastInteriorTarget = target;
-        }
-        else{
-            lastInteriorTarget = null;
-        }
-
-        return target;
+        return hit.object.userData.target || null;
     };
 
     // Detect raycast objects from model
@@ -57,11 +36,25 @@ export function createRaycasting({camera, canvas}){
         model.traverse((child) => {
             
             if(child.name.includes("Raycaster")){
-                rayCastObjects.push(child);
 
-                child.traverse((part) => {
+                rayCastObjects.push(child);
+                let interiorHitboxName = null;
+                
+                function inspect(part){
+
+                    // Don't inspect other raycast hierarchy
+                    if(part !== child && part.name.includes("Raycaster")) return;
                     part.userData.target = child;
-                });
+
+                    if(part.isMesh && part.name.toLowerCase().includes("hitbox_i")) interiorHitboxName = part.name.toLowerCase();
+                    part.children.forEach(inspect);
+                }
+
+                inspect(child);
+
+                // Store if raycaster is interior
+                child.userData.isInteriorInteractable = interiorHitboxName !== null;
+                child.userData.interiorHitboxName = interiorHitboxName;
             }
         });
     };
