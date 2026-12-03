@@ -224,6 +224,11 @@ html, body {
     visibility: hidden;
     pointer-events: none;
   }
+
+  // Prevent hidden loading screen children from intercepting clicks
+  &.hidden * {
+    pointer-events: none !important;
+  }
 }
 
 // Back button

@@ -227,7 +227,7 @@ window.addEventListener("pointermove", (e) => {
     }
 
     // Hover detection
-        if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && e.pointerType !== "touch"){
+    if(street && !isDragging && !streetCam.isNavigating && !freeCamera?.enabled && e.pointerType !== "touch"){
 
         const target = raycasting.detectHover(e, isRaycastAllowed);
 
