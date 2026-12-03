@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 
-const STAR_COUNT = 4000;
+const STAR_COUNT = 2400;
 const STAR_RADIUS =  20000; 
+const STAR_FORWARD_OFFSET = STAR_RADIUS;
+
+// Starfield sections
+const SECTION_COUNT = 4;
+const SECTION_LENGTH = STAR_RADIUS;
+const STARS_PER_SECTION = Math.floor(STAR_COUNT / SECTION_COUNT);
+const RECYCLE_THRESHOLD = 0.5;
+const STAR_SPREAD_LENGTH = SECTION_LENGTH * 2;
 
 // Sky move between copies
 const TELEPORT_FACTOR = 12;
@@ -18,14 +26,16 @@ const clusterNormal = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
 const clusterAxisA = new THREE.Vector3(1, 0, 0).cross(clusterNormal).normalize();
 const clusterAxisB = clusterNormal.clone().cross(clusterAxisA).normalize();
 
-export function createSky({scene, camera}){
+export function createSky({scene, camera, forward}){
 
-    const starField = createStarField(scene, camera);
+    const starField = createStarField(scene, camera, forward);
 
-    //  Stars past camera
-    if(camera.far < STAR_RADIUS * 1.05){
+    // Stars past camera
+    const neededFar = (STAR_RADIUS * 2 + SECTION_LENGTH * 2) * 1.05;
+
+    if(camera.far < neededFar){
         
-        camera.far = STAR_RADIUS * 1.05;
+        camera.far = neededFar;
         camera.updateProjectionMatrix();
     }
 
@@ -45,26 +55,36 @@ export function createSky({scene, camera}){
 // Helpers ---------------------------------------------------------------------------------------------------------------
 
 // Create stars
-function createStarField(scene, camera){
+function createStarField(scene, camera, forward){
 
-    // Sit at origin
     const group = new THREE.Group();
     group.name = "StarField";
     scene.add(group);
 
-    const geometry = createStarGeometry(STAR_COUNT);
     const material = createStarMaterial();
+    const sections = [];
 
-    const points = new THREE.Points(geometry, material);
-    points.frustumCulled = false;
-    group.add(points);
+    // Create starfield sections
+    for(let i = 0; i < SECTION_COUNT; i++){
+
+        const section = new THREE.Group();
+        section.position.z = (i - 1.5) * SECTION_LENGTH;
+
+        const geometry = createStarGeometry(STARS_PER_SECTION, forward);
+        const points = new THREE.Points(geometry, material);
+
+        points.frustumCulled = false;
+        section.add(points);
+
+        group.add(section);
+        sections.push(section);
+    }
 
     const camPos = new THREE.Vector3();
     const lastCamPos = new THREE.Vector3();
     const jump = new THREE.Vector3();
-    const drift = new THREE.Vector3();
-    let hasCamPos = false;
 
+    let hasCamPos = false;
     let travelStep = 0;
     let teleportStreak = 0;
 
@@ -82,7 +102,7 @@ function createStarField(scene, camera){
             return;
         }
 
-        // Jump to next copy
+        // Jump to next street copy
         jump.copy(camPos).sub(lastCamPos);
         const teleportDist = Math.max(MIN_TELEPORT_STEP, travelStep * TELEPORT_FACTOR);
 
@@ -95,23 +115,32 @@ function createStarField(scene, camera){
 
             teleportStreak = 0;
             travelStep += (jump.length() - travelStep) * 0.15;
-            recentre();
+            recycleSections();
         }
 
         lastCamPos.copy(camPos);
     };
 
-    // recentre sky
-    function recentre(){
-        
-        drift.copy(camPos).sub(group.position);
+    // Recycle sections behind the camera
+    function recycleSections(){
 
-        // Out of camera stars
-        const neededFar = (STAR_RADIUS + drift.length()) * 1.05;
-        if(camera.far * 1.02 < neededFar){
+        const cameraLocalZ = camPos.z - group.position.z;
+        const threshold = SECTION_LENGTH * RECYCLE_THRESHOLD;
 
-            camera.far = neededFar;
-            camera.updateProjectionMatrix();
+        sections.sort((a, b) => a.position.z - b.position.z);
+
+        // Moving towards negative Z
+        while(cameraLocalZ < sections[1].position.z - threshold){
+
+            sections[3].position.z = sections[0].position.z - SECTION_LENGTH;
+            sections.sort((a, b) => a.position.z - b.position.z);
+        }
+
+        // Moving towards positive Z
+        while(cameraLocalZ > sections[2].position.z + threshold){
+
+            sections[0].position.z = sections[3].position.z + SECTION_LENGTH;
+            sections.sort((a, b) => a.position.z - b.position.z);
         }
     };
 
@@ -119,7 +148,7 @@ function createStarField(scene, camera){
 };
 
 // Set star placement
-function createStarGeometry(count){
+function createStarGeometry(count, forward){
 
     const positions = new Float32Array(count * 3);
     const colours = new Float32Array(count * 3);
@@ -131,9 +160,12 @@ function createStarGeometry(count){
     const direction = new THREE.Vector3();
     const colour = new THREE.Color();
 
-    for(let i = 0; i < count; i++){
+    let i = 0;
 
-        // Clump stars 
+    // Keep generating until the section has enough stars
+    while(i < count){
+
+        // Clump stars
         if(Math.random() < CLUSTER){
 
             direction.copy(clusterStars());
@@ -143,10 +175,18 @@ function createStarGeometry(count){
             direction.copy(spreadStars());
         }
 
-        // Convert direction to position
-        positions[i * 3 + 0] = direction.x * STAR_RADIUS;
-        positions[i * 3 + 1] = direction.y * STAR_RADIUS;
-        positions[i * 3 + 2] = direction.z * STAR_RADIUS;
+        // Random position within section
+        const z = (Math.random() - 0.5) * STAR_SPREAD_LENGTH;
+
+        // Position stars further forward
+        const x = direction.x * STAR_RADIUS + forward.x * STAR_FORWARD_OFFSET;
+        const y = direction.y * STAR_RADIUS + forward.y * STAR_FORWARD_OFFSET;
+        const starZ = z + forward.z * STAR_FORWARD_OFFSET;
+
+        // Store position
+        positions[i * 3 + 0] = x;
+        positions[i * 3 + 1] = y;
+        positions[i * 3 + 2] = starZ;
 
         // Make some stars big
         const magnitude = Math.pow(Math.random(), 2.6);
@@ -162,6 +202,8 @@ function createStarGeometry(count){
         colours[i * 3 + 0] = colour.r;
         colours[i * 3 + 1] = colour.g;
         colours[i * 3 + 2] = colour.b;
+
+        i++;
     }
 
     const geometry = new THREE.BufferGeometry();
@@ -178,7 +220,7 @@ function createStarGeometry(count){
 
 // Spread stars
 function spreadStars(){
-    const y = THREE.MathUtils.lerp(0, 1, Math.random());
+    const y = Math.random();
     const radius = Math.sqrt(1 - y * y);
     const angle = Math.random() * Math.PI * 2;
 

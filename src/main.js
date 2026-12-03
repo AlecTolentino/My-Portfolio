@@ -141,7 +141,6 @@ scene.background = new THREE.Color(0xbfd8f0);
 const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
 scene.add(camera);
 
-const sky = createSky({scene, camera});
 const lighting = createLighting({scene});
 
 // Street cam controller
@@ -178,6 +177,8 @@ const streetCam = createStreetCamera({camera, locations, entranceLocations,
         enterInterior(location);
     }
 });
+
+const sky = createSky({scene, camera, forward: streetCam.getForwardDirection()});
 
 // Create interior cam
 const interiorCam = createInteriorCamera({camera, canvas});
