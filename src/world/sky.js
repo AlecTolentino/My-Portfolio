@@ -7,16 +7,12 @@ const STAR_RADIUS =  20000;
 const TELEPORT_FACTOR = 12;
 const MIN_TELEPORT_STEP = 40;
 
-const DRIFT_ERROR = 0.15
-const RECENTRE_RATE = 0.002;
-const RECENTRE_MAX = 0.5;
-
 const HORIZON_FADE = 0.1;
 const CLUSTER = 0.1;
 const MAX_POINT_SIZE = 8;
 const MIN_POINT_SIZE = 2;
 
-// RADIUS x DRIFT ERROR needs to be avoce street len
+// RADIUS x DRIFT ERROR needs to be above  street len
 
 const clusterNormal = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
 const clusterAxisA = new THREE.Vector3(1, 0, 0).cross(clusterNormal).normalize();
@@ -33,7 +29,7 @@ export function createSky({scene, camera}){
         camera.updateProjectionMatrix();
     }
 
-        // Called every frame 
+    // Called every frame 
     function update(elapsedTime){
         starField.update(elapsedTime);
     };
@@ -116,15 +112,6 @@ function createStarField(scene, camera){
 
             camera.far = neededFar;
             camera.updateProjectionMatrix();
-        }
-
-        const excess = drift.length() - STAR_RADIUS * DRIFT_ERROR;
-        if(excess > 0){
-
-            const overrun = excess / (STAR_RADIUS * DRIFT_ERROR);
-            const rate = Math.min(RECENTRE_MAX, RECENTRE_RATE + overrun * overrun * 0.4);
-
-            group.position.addScaledVector(drift, rate);
         }
     };
 

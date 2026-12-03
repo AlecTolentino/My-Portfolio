@@ -387,7 +387,6 @@ gltfLoader.load('/world_models/Main_street.glb', (gltf) => {
         console.error("No found road");
         return;
     }
-
     const roadLen = roadBox.max.z - roadBox.min.z;
     streetCam.setModelBounds(roadBox.min.z, roadBox.max.z);
 
