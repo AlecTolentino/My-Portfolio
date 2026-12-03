@@ -1,11 +1,22 @@
 import * as THREE from 'three';
 
-const STAR_COUNT = 1000;
-const STAR_RADIUS =  30000; 
+const STAR_COUNT = 4000;
+const STAR_RADIUS =  20000; 
+
+// Sky move between copies
+const TELEPORT_FACTOR = 12;
+const MIN_TELEPORT_STEP = 40;
+
+const DRIFT_ERROR = 0.15
+const RECENTRE_RATE = 0.002;
+const RECENTRE_MAX = 0.5;
+
 const HORIZON_FADE = 0.1;
 const CLUSTER = 0.1;
-const MAX_POINT_SIZE = 5.2;
-const MIN_POINT_SIZE = 1.8;
+const MAX_POINT_SIZE = 8;
+const MIN_POINT_SIZE = 2;
+
+// RADIUS x DRIFT ERROR needs to be avoce street len
 
 const clusterNormal = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
 const clusterAxisA = new THREE.Vector3(1, 0, 0).cross(clusterNormal).normalize();
@@ -13,7 +24,7 @@ const clusterAxisB = clusterNormal.clone().cross(clusterAxisA).normalize();
 
 export function createSky({scene, camera}){
 
-    const starField = createStarField(scene);
+    const starField = createStarField(scene, camera);
 
     //  Stars past camera
     if(camera.far < STAR_RADIUS * 1.05){
@@ -32,13 +43,13 @@ export function createSky({scene, camera}){
         starField.group.visible = isExterior && isNight;
     };
 
-    return {update, setVisibility}
+    return {update, setVisibility, group: starField.group};
 };
 
 // Helpers ---------------------------------------------------------------------------------------------------------------
 
 // Create stars
-function createStarField(scene){
+function createStarField(scene, camera){
 
     // Sit at origin
     const group = new THREE.Group();
@@ -52,8 +63,69 @@ function createStarField(scene){
     points.frustumCulled = false;
     group.add(points);
 
+    const camPos = new THREE.Vector3();
+    const lastCamPos = new THREE.Vector3();
+    const jump = new THREE.Vector3();
+    const drift = new THREE.Vector3();
+    let hasCamPos = false;
+
+    let travelStep = 0;
+    let teleportStreak = 0;
+
     function update(elapsedTime){
+
         material.uniforms.uTime.value = elapsedTime;
+        camera.getWorldPosition(camPos);
+
+        if(!hasCamPos){
+
+            group.position.copy(camPos);
+            lastCamPos.copy(camPos);
+            hasCamPos = true;
+
+            return;
+        }
+
+        // Jump to next copy
+        jump.copy(camPos).sub(lastCamPos);
+        const teleportDist = Math.max(MIN_TELEPORT_STEP, travelStep * TELEPORT_FACTOR);
+
+        if(jump.length() > teleportDist && teleportStreak < 2){
+
+            group.position.add(jump);
+            teleportStreak++;
+        }
+        else{
+
+            teleportStreak = 0;
+            travelStep += (jump.length() - travelStep) * 0.15;
+            recentre();
+        }
+
+        lastCamPos.copy(camPos);
+    };
+
+    // recentre sky
+    function recentre(){
+        
+        drift.copy(camPos).sub(group.position);
+
+        // Out of camera stars
+        const neededFar = (STAR_RADIUS + drift.length()) * 1.05;
+        if(camera.far * 1.02 < neededFar){
+
+            camera.far = neededFar;
+            camera.updateProjectionMatrix();
+        }
+
+        const excess = drift.length() - STAR_RADIUS * DRIFT_ERROR;
+        if(excess > 0){
+
+            const overrun = excess / (STAR_RADIUS * DRIFT_ERROR);
+            const rate = Math.min(RECENTRE_MAX, RECENTRE_RATE + overrun * overrun * 0.4);
+
+            group.position.addScaledVector(drift, rate);
+        }
     };
 
     return {group, update};
@@ -152,7 +224,7 @@ function randomStarColour(){
     return colour;
 };
 
-// Star material --------------------------------------------------------------------------------------
+// Star material --
 function createStarMaterial(){
     return new THREE.ShaderMaterial({
         uniforms: {

@@ -560,6 +560,7 @@ function getEntrancePos(location){
 };
 
 // HELPERS ------------------------------------------------------------------------------------------------------------
+
 // Create looping street
 function createLoop(model, repeatDistance){
 
