@@ -9,6 +9,7 @@ import {createFreeCamera} from './cameras/freeCam.js';
 import {createInteriorCamera} from './cameras/interiorCam.js';
 import {createHover} from './interactions/hover.js';
 import {createRaycasting} from './interactions/raycasting.js';
+import {createLighting} from './lighting/lighting.js';
 import {createModelManager } from './systems/modelManager.js'
 import {createShuttleAnimation} from './systems/shuttleAnimation.js';
 import {playSound, setHoverSound, unlockAudio} from './systems/sound.js';
@@ -135,6 +136,8 @@ const socials = {
 // Three JS setup
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0xbfd8f0);
+
+const lighting = createLighting({scene});
 
 const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
 
@@ -351,14 +354,6 @@ const modelManager = createModelManager({scene, gltfLoader});
 
 // Scene transition
 const transition = createTransitions({duration: FADE_FROM_BLACK_TIME});
-
-// TEMP DAYLIGHT ------------------------------------------------------------------------------------
-
-// const skyFill = new THREE.HemisphereLight(0xeaf4ff, 0x77717a, 1.3);
-// const sun = new THREE.DirectionalLight(0xfff1df, 1.8);
-
-// sun.position.set(100, 200, 80);
-// scene.add(skyFill, sun);
 
 // Street  visuals etc ----------------------------------------------------------------------------------------------------------------------
 
