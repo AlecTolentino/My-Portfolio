@@ -15,7 +15,7 @@ export function createLighting({scene}){
         if(mode === "day"){
 
             // Background
-            scene.background.setHex(0xbfd8f0);
+            scene.background = new THREE.Color(0xbfd8f0);
             exterior.ambient.color.setHex(0xeaf4ff);
             exterior.ambient.groundColor.setHex(0x77717a);
             exterior.ambient.intensity = 1.3;
@@ -25,7 +25,7 @@ export function createLighting({scene}){
         else if(mode === "night"){
 
             // Background
-            scene.background.setHex(0x080b1a);
+            scene.background = new THREE.Color(0x080b1a);
             exterior.ambient.color.setHex(0x303b65);
             exterior.ambient.groundColor.setHex(0x17131f);
             exterior.ambient.intensity = 0.35;
@@ -35,7 +35,7 @@ export function createLighting({scene}){
     };
     
     // Initial mode
-    toggleLightMode("night");
+    toggleLightMode("day");
     return {toggleLightMode, getMode: () => curMode};
 
     // Helpers ------------------------------------------------------------------------------------------------------------------------

@@ -20,7 +20,7 @@ const CLUSTER = 0.1;
 const MAX_POINT_SIZE = 8;
 const MIN_POINT_SIZE = 2;
 
-// RADIUS x DRIFT ERROR needs to be above  street len
+// RADIUS x DRIFT ERROR needs to be above street len
 
 const clusterNormal = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
 const clusterAxisA = new THREE.Vector3(1, 0, 0).cross(clusterNormal).normalize();
@@ -29,27 +29,35 @@ const clusterAxisB = clusterNormal.clone().cross(clusterAxisA).normalize();
 export function createSky({scene, camera, forward}){
 
     const starField = createStarField(scene, camera, forward);
+    const daySky = createDaySky(scene, camera);
 
-    // Stars past camera
     const neededFar = (STAR_RADIUS * 2 + SECTION_LENGTH * 2) * 1.05;
 
     if(camera.far < neededFar){
-        
         camera.far = neededFar;
         camera.updateProjectionMatrix();
     }
 
-    // Called every frame 
-    function update(elapsedTime){
+    function update(elapsedTime, dt){
+
         starField.update(elapsedTime);
+        daySky.update(elapsedTime, dt);
     };
 
-    // Stars only show at night
     function setVisibility(isExterior, isNight){
+
         starField.group.visible = isExterior && isNight;
+        daySky.group.visible = isExterior && !isNight;
     };
 
-    return {update, setVisibility, group: starField.group};
+    return {
+        update,
+        setVisibility,
+        group: {
+            starField: starField.group,
+            daySky: daySky.group
+        }
+    };
 };
 
 // Helpers ---------------------------------------------------------------------------------------------------------------
@@ -162,7 +170,7 @@ function createStarGeometry(count, forward){
 
     let i = 0;
 
-    // Keep generating until the section has enough stars
+    // Keep generating until  section has enough stars
     while(i < count){
 
         // Clump stars
@@ -253,7 +261,7 @@ function randomStarColour(){
     return colour;
 };
 
-// Star material --
+// Star material 
 function createStarMaterial(){
     return new THREE.ShaderMaterial({
         uniforms: {
@@ -332,5 +340,193 @@ function smoothstep(edge0, edge1, x){
     const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
     return t * t * (3 - 2 * t);
 };
+
+// Day time
+function createDaySky(scene, camera){
+
+    const group = new THREE.Group();
+    group.name = "DaySky";
+    scene.add(group);
+
+    const dome = createSkyDome();
+    group.add(dome);
+
+    function update(elapsedTime, dt){
+
+        // Keep the sky background centred on the camera
+        camera.getWorldPosition(group.position);
+
+        // Animate clouds
+        dome.material.uniforms.uTime.value = elapsedTime;
+    };
+
+    return {group, update};
+};
+
+// Create sky dome
+
+// Create sky dome
+function createSkyDome(){
+
+    const geometry = new THREE.SphereGeometry(10000, 64, 48);
+    const material = new THREE.ShaderMaterial({
+
+        uniforms: {
+            uTime: {value: 0}
+        },
+
+        vertexShader: `
+            varying vec3 vPosition;
+
+            #include <common>
+            #include <logdepthbuf_pars_vertex>
+
+            void main(){
+
+                vPosition = normalize(position);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+
+                #include <logdepthbuf_vertex>
+            }
+        `,
+
+        fragmentShader: `
+            varying vec3 vPosition;
+
+            uniform float uTime;
+
+            #include <logdepthbuf_pars_fragment>
+
+            // Random value from a 3D position
+            float hash(vec3 p){
+
+                p = fract(p * 0.3183099 + vec3(0.1));
+                p *= 17.0;
+
+                return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+
+            // Smooth 3D noise
+            float noise(vec3 p){
+
+                vec3 i = floor(p);
+                vec3 f = fract(p);
+
+                f = f * f * (3.0 - 2.0 * f);
+
+                return mix(
+                    mix(
+                        mix(hash(i), hash(i + vec3(1,0,0)), f.x),
+                        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x),
+                        f.y
+                    ),
+                    mix(
+                        mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x),
+                        f.y
+                    ),
+                    f.z
+                );
+            }
+
+            // Layer multiple noise frequencies
+            float fbm(vec3 p){
+
+                float value = 0.0;
+                float amplitude = 0.5;
+
+                for(int i = 0; i < 5; i++){
+
+                    value += noise(p) * amplitude;
+
+                    p *= 2.0;
+                    amplitude *= 0.5;
+                }
+
+                return value;
+            }
+
+            void main(){
+
+                #include <logdepthbuf_fragment>
+
+                vec3 direction = normalize(vPosition);
+
+                // ------------------------------------------------
+                // Base sky gradient
+                // ------------------------------------------------
+
+                float height = max(direction.y, 0.0);
+
+                vec3 horizon = vec3(0.75, 0.86, 0.98);
+                vec3 zenith = vec3(0.12, 0.48, 0.85);
+
+                vec3 skyColour = mix(
+                    horizon,
+                    zenith,
+                    pow(height, 0.65)
+                );
+
+                // ------------------------------------------------
+                // Cloud positioning and movement
+                // ------------------------------------------------
+
+                vec3 cloudPosition = direction * vec3(9.0, 16.0, 18.0);
+
+                cloudPosition.x += uTime * 0.012;
+                cloudPosition.z += uTime * 0.004;
+
+                // Distort the cloud shapes
+                float distortion = fbm(cloudPosition * 0.5);
+
+                cloudPosition += vec3(
+                    distortion * 1.8,
+                    distortion * 0.5,
+                    distortion * 1.8
+                );
+
+                // Main cloud formations
+                float cloudNoise = fbm(cloudPosition);
+
+                // ------------------------------------------------
+                // Cloud coverage
+                // ------------------------------------------------
+
+                float clouds = smoothstep(0.48, 0.62, cloudNoise);
+
+                // Restrict clouds mostly to lower and middle sky
+                float cloudHeight = smoothstep(-0.15, 0.05, direction.y) * (1.0 - smoothstep(0.75, 0.95, direction.y));
+
+                clouds *= cloudHeight;
+
+                // ------------------------------------------------
+                // Cloud shading
+                // ------------------------------------------------
+
+                vec3 cloudShadow = vec3(0.72, 0.79, 0.88);
+                vec3 cloudWhite = vec3(1.0, 0.99, 0.96);
+
+                vec3 cloudColour = mix(
+                    cloudShadow,
+                    cloudWhite,
+                    smoothstep(0.58, 0.78, cloudNoise)
+                );
+
+                // Blend clouds into the sky
+                skyColour = mix(skyColour, cloudColour, clouds * 0.9);
+
+                gl_FragColor = vec4(skyColour, 1.0);
+            }
+        `,
+
+        side: THREE.BackSide,
+        depthTest: false,
+        depthWrite: false,
+        transparent: false
+    });
+
+    return new THREE.Mesh(geometry, material);
+};
+
 
 

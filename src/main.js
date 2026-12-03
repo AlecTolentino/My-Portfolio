@@ -447,7 +447,7 @@ function render() {
     // Interior cam management
     if(modelManager.isInside) interiorCam.update(dt);
 
-    sky.update(performance.now() / 1000);
+    sky.update(performance.now() / 1000, dt);
     sky.setVisibility(!modelManager.isInside, lighting.getMode() === "night");
 
     // Update hover animations and particles
