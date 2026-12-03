@@ -15,6 +15,7 @@ import {createShuttleAnimation} from './systems/shuttleAnimation.js';
 import {playSound, setHoverSound, unlockAudio} from './systems/sound.js';
 import {createTransitions} from './systems/transitions.js';
 import {interiors} from './world/interiors.js';
+import {createSky} from './world/sky.js';
 
 const canvas = document.querySelector("#experience-canvas")
 canvas.style.touchAction = "none";
@@ -137,9 +138,11 @@ const socials = {
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0xbfd8f0);
 
-const lighting = createLighting({scene});
-
 const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
+scene.add(camera);
+
+const sky = createSky({scene, camera});
+const lighting = createLighting({scene});
 
 // Street cam controller
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
@@ -443,6 +446,9 @@ function render() {
 
     // Interior cam management
     if(modelManager.isInside) interiorCam.update(dt);
+
+    sky.update(performance.now() / 1000);
+    sky.setVisibility(!modelManager.isInside, lighting.getMode() === "night");
 
     // Update hover animations and particles
     const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled;

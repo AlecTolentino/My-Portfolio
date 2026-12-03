@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+let curMode = "night";
+
 export function createLighting({scene}){
 
     // Add exterior lights
@@ -7,6 +9,8 @@ export function createLighting({scene}){
     scene.add(exterior.ambient, exterior.sunlight);
 
     function toggleLightMode(mode){
+
+        curMode = mode;
 
         if(mode === "day"){
 
@@ -29,9 +33,10 @@ export function createLighting({scene}){
             exterior.sunlight.intensity = 0;
         }
     };
-
-    toggleLightMode("day");
-    return {toggleLightMode};
+    
+    // Initial mode
+    toggleLightMode("night");
+    return {toggleLightMode, getMode: () => curMode};
 
     // Helpers ------------------------------------------------------------------------------------------------------------------------
 
