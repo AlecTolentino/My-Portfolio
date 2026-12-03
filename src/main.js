@@ -354,11 +354,11 @@ const transition = createTransitions({duration: FADE_FROM_BLACK_TIME});
 
 // TEMP DAYLIGHT ------------------------------------------------------------------------------------
 
-const skyFill = new THREE.HemisphereLight(0xeaf4ff, 0x77717a, 1.3);
-const sun = new THREE.DirectionalLight(0xfff1df, 1.8);
+// const skyFill = new THREE.HemisphereLight(0xeaf4ff, 0x77717a, 1.3);
+// const sun = new THREE.DirectionalLight(0xfff1df, 1.8);
 
-sun.position.set(100, 200, 80);
-scene.add(skyFill, sun);
+// sun.position.set(100, 200, 80);
+// scene.add(skyFill, sun);
 
 // Street  visuals etc ----------------------------------------------------------------------------------------------------------------------
 
