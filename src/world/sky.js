@@ -1,101 +1,235 @@
 import * as THREE from 'three';
 
+const STAR_COUNT = 1000;
+const STAR_RADIUS =  30000; 
+const HORIZON_FADE = 0.1;
+const CLUSTER = 0.1;
+const MAX_POINT_SIZE = 5.2;
+const MIN_POINT_SIZE = 1.8;
+
+const clusterNormal = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
+const clusterAxisA = new THREE.Vector3(1, 0, 0).cross(clusterNormal).normalize();
+const clusterAxisB = clusterNormal.clone().cross(clusterAxisA).normalize();
+
 export function createSky({scene, camera}){
 
-    const sky = new THREE.Group();
-    camera.add(sky);
+    const starField = createStarField(scene);
 
-    // Helpers --------------------------------------------------------------------------------------
-    
-    // Create stars
-    function createStars(){
+    //  Stars past camera
+    if(camera.far < STAR_RADIUS * 1.05){
+        
+        camera.far = STAR_RADIUS * 1.05;
+        camera.updateProjectionMatrix();
+    }
 
-        const starCount = 600;
-        const positions = []
-
-        // Twinkling
-        const phases = [];
-        const speeds = [];
-
-        // Position randomly
-        for(let i = 0; i < starCount; i++){
-
-            const x = (Math.random() - 0.5) * 1400;
-            const y = (Math.random() - 0.5) * 800;
-            const z = -500;
-
-            // Add starts and twinkle
-            positions.push(x, y, z);
-            phases.push(Math.random() * Math.PI * 2);
-            speeds.push(0.5 + Math.random() * 2);
-        }
-
-        // Create star positions and twinkle
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-        geometry.setAttribute("aPhase", new THREE.Float32BufferAttribute(phases, 1));
-        geometry.setAttribute("aSpeed", new THREE.Float32BufferAttribute(speeds, 1));
-
-        // Create stars
-        const material = new THREE.ShaderMaterial({
-            uniforms: {
-                uTime: {value: 0}
-            },
-
-            vertexShader: `
-                attribute float aPhase;
-                attribute float aSpeed;
-
-                uniform float uTime;
-
-                varying float vBrightness;
-
-                void main() {
-
-                    float twinkle = sin(uTime * aSpeed + aPhase);
-                    vBrightness = 0.5 + 0.5 * twinkle;
-
-                    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-
-                    gl_Position = projectionMatrix * mvPosition;
-                    gl_PointSize = 3.0;
-                }
-            `,
-
-            fragmentShader: `
-                varying float vBrightness;
-
-                void main() {
-
-                    float distanceFromCentre = distance(gl_PointCoord, vec2(0.5));
-                    if(distanceFromCentre > 0.5) discard;
-
-                    gl_FragColor = vec4(vec3(1.0), vBrightness);
-                }
-            `,
-
-            transparent: true,
-            depthTest: true,
-            depthWrite: false
-        });
-
-        const starPoints = new THREE.Points(geometry, material);
-
-        sky.add(starPoints);
-        return {material, points: starPoints};
-    };
-
-    const starSystem = createStars();
-
-    // Live stars
+        // Called every frame 
     function update(elapsedTime){
-        starSystem.material.uniforms.uTime.value = elapsedTime;
+        starField.update(elapsedTime);
     };
 
-    // Set star visibillity
+    // Stars only show at night
     function setVisibility(isExterior, isNight){
-        starSystem.points.visible = isExterior && isNight;
+        starField.group.visible = isExterior && isNight;
     };
 
     return {update, setVisibility}
-}
+};
+
+// Helpers ---------------------------------------------------------------------------------------------------------------
+
+// Create stars
+function createStarField(scene){
+
+    // Sit at origin
+    const group = new THREE.Group();
+    group.name = "StarField";
+    scene.add(group);
+
+    const geometry = createStarGeometry(STAR_COUNT);
+    const material = createStarMaterial();
+
+    const points = new THREE.Points(geometry, material);
+    points.frustumCulled = false;
+    group.add(points);
+
+    function update(elapsedTime){
+        material.uniforms.uTime.value = elapsedTime;
+    };
+
+    return {group, update};
+};
+
+// Set star placement
+function createStarGeometry(count){
+
+    const positions = new Float32Array(count * 3);
+    const colours = new Float32Array(count * 3);
+    const phases = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const sizes = new Float32Array(count);
+    const brightness = new Float32Array(count);
+
+    const direction = new THREE.Vector3();
+    const colour = new THREE.Color();
+
+    for(let i = 0; i < count; i++){
+
+        // Clump stars 
+        if(Math.random() < CLUSTER){
+
+            direction.copy(clusterStars());
+            if(direction.y < HORIZON_FADE) direction.copy(spreadStars());
+        }
+        else{
+            direction.copy(spreadStars());
+        }
+
+        // Convert direction to position
+        positions[i * 3 + 0] = direction.x * STAR_RADIUS;
+        positions[i * 3 + 1] = direction.y * STAR_RADIUS;
+        positions[i * 3 + 2] = direction.z * STAR_RADIUS;
+
+        // Make some stars big
+        const magnitude = Math.pow(Math.random(), 2.6);
+        sizes[i] = THREE.MathUtils.lerp(MIN_POINT_SIZE, MAX_POINT_SIZE, magnitude);
+        brightness[i] = THREE.MathUtils.lerp(0.5, 1, magnitude) * smoothstep(0, HORIZON_FADE, direction.y);
+
+        // Random start + speed twinkle
+        phases[i] = Math.random() * Math.PI * 2;
+        speeds[i] = 0.6 + Math.random() * 1.9;
+
+        // Create colour and store
+        colour.copy(randomStarColour());
+        colours[i * 3 + 0] = colour.r;
+        colours[i * 3 + 1] = colour.g;
+        colours[i * 3 + 2] = colour.b;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("aColour", new THREE.BufferAttribute(colours, 3));
+    geometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+    geometry.setAttribute("aSpeed", new THREE.BufferAttribute(speeds, 1));
+    geometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute("aBrightness", new THREE.BufferAttribute(brightness, 1));
+
+    return geometry;
+};
+
+// Spread stars
+function spreadStars(){
+    const y = THREE.MathUtils.lerp(0, 1, Math.random());
+    const radius = Math.sqrt(1 - y * y);
+    const angle = Math.random() * Math.PI * 2;
+
+    return new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+};
+
+// Cluster stars
+function clusterStars(){
+
+    const angle = Math.random() * Math.PI * 2;
+    const spread = (Math.random() + Math.random() + Math.random() - 1.5) * 0.28;
+
+    return new THREE.Vector3()
+        .addScaledVector(clusterAxisA, Math.cos(angle))
+        .addScaledVector(clusterAxisB, Math.sin(angle))
+        .addScaledVector(clusterNormal, spread)
+        .normalize()
+};
+
+// Random star colour
+function randomStarColour(){
+
+    const roll = Math.random();
+    const colour = new THREE.Color();
+
+    if(roll < 0.2) colour.setRGB(1.0, 0.86, 0.7);
+    else if(roll < 0.55) colour.setRGB(0.78, 0.88, 1.0);
+    else colour.setRGB(1, 1, 1);
+
+    return colour;
+};
+
+// Star material --------------------------------------------------------------------------------------
+function createStarMaterial(){
+    return new THREE.ShaderMaterial({
+        uniforms: {
+            uTime: {value: 0},
+            uPixelRatio: {value: Math.min(window.devicePixelRatio || 1, 2)}
+        },
+
+        vertexShader: `
+            #include <common>
+            #include <logdepthbuf_pars_vertex>
+
+            uniform float uTime;
+            uniform float uPixelRatio;
+
+            attribute vec3 aColour;
+            attribute float aPhase;
+            attribute float aSpeed;
+            attribute float aSize;
+            attribute float aBrightness;
+
+            varying vec3 vColour;
+            varying float vBrightness;
+
+            void main(){
+
+                float t = uTime * aSpeed + aPhase;
+                float twinkle = 0.55 + 0.3 * sin(t) + 0.15 * sin(t * 2.17 + aPhase);
+                float brightness = aBrightness * clamp(twinkle, 0.2, 1.0);
+
+                vBrightness = brightness;
+                vColour = aColour;
+
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                #include <logdepthbuf_vertex>
+
+                // Brighter stars larger
+                gl_PointSize = aSize * uPixelRatio * (0.9 + 0.2 * brightness);
+            }
+        `,
+
+        fragmentShader: `
+            #include <common>
+            #include <logdepthbuf_pars_fragment>
+
+            varying vec3 vColour;
+            varying float vBrightness;
+
+            void main(){
+                #include <logdepthbuf_fragment>
+
+                vec2 offset = gl_PointCoord - 0.5;
+                float distanceFromCentre = length(offset) * 2.0;
+                if(distanceFromCentre > 1.0) discard;
+
+                float core = smoothstep(1.0, 0.0, distanceFromCentre);
+                core *= core;
+
+                float halo = smoothstep(1.0, 0.55, distanceFromCentre) * 0.22;
+                float alpha = (core + halo) * vBrightness;
+                if(alpha < 0.004) discard;
+
+                gl_FragColor = vec4(vColour, alpha);
+            }
+        `,
+
+        // Additive blending 
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthTest: true,
+        depthWrite: false
+    });
+};
+
+// Transiton between 2 edges
+function smoothstep(edge0, edge1, x){
+    const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+};
+
+
