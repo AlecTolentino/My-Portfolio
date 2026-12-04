@@ -39,43 +39,60 @@ export function createSky({scene, camera, forward}){
         camera.updateProjectionMatrix();
     }
 
+    // Update sky animations
     function update(elapsedTime){
 
         starField.update(elapsedTime);
         daySky.update(elapsedTime);
     };
 
-    function setVisibility(isExterior, isNight){
+    // Set sky visibility on switches
+    function setVisibility(isExterior, isNight, instant = false){
 
         const state = `${isExterior}-${isNight}`;
-
-        // Avoid restarting transition every frame
-        if(state === visibilityState) return;
+        if(state === visibilityState && !instant) return;
         visibilityState = state;
 
-        const duration = 1.5;
-        const ease = "power2.inOut";
-
+        // Determine whcih sky should be visible
         const starOpacity = isExterior && isNight ? 1 : 0;
         const dayOpacity = isExterior && !isNight ? 1 : 0;
 
-        // Keep groups visible while fading
+        // Cancel previous fades to prevent overlapping transitions
+        gsap.killTweensOf(starField.material.uniforms.uOpacity);
+        gsap.killTweensOf(daySky.material.uniforms.uOpacity);
+
+        // Hide sky completely inside interiors
+        if(!isExterior || instant){
+
+            starField.group.visible = starOpacity > 0;
+            daySky.group.visible = dayOpacity > 0;
+
+            starField.material.uniforms.uOpacity.value = starOpacity;
+            daySky.material.uniforms.uOpacity.value = dayOpacity;
+
+            return;
+        }
+
+        // Fade between the daytime and nighttime skies
+        const duration = 1.5;
+        const ease = "power2.inOut";
+
         if(starOpacity > 0) starField.group.visible = true;
         if(dayOpacity > 0) daySky.group.visible = true;
 
-        // Fade stars
+        // Night animation
         gsap.to(starField.material.uniforms.uOpacity, {
+            value: starOpacity, duration, ease,
 
-            value: starOpacity, duration, ease, overwrite: "auto",
             onComplete: () => {
                 if(visibilityState === state && starOpacity === 0) starField.group.visible = false;
             }
         });
 
-        // Fade day
+        // Day animation
         gsap.to(daySky.material.uniforms.uOpacity, {
+            value: dayOpacity, duration, ease,
 
-            value: dayOpacity, duration, ease, overwrite: "auto",
             onComplete: () => {
                 if(visibilityState === state && dayOpacity === 0) daySky.group.visible = false;
             }

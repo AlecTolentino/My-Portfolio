@@ -16,7 +16,6 @@ import {playSound, setHoverSound, unlockAudio} from './systems/sound.js';
 import {createTransitions} from './systems/transitions.js';
 import {interiors} from './world/interiors.js';
 import {createSky} from './world/sky.js';
-import { GTAOShader } from 'three/examples/jsm/Addons.js';
 
 const canvas = document.querySelector("#experience-canvas")
 canvas.style.touchAction = "none";
@@ -73,6 +72,7 @@ const sizes = {
 let street = null;
 let lastFrameTime = performance.now();
 let activeStructureEntrance = null;
+let activeInteriorLocation = null;
 
 // Movement vars
 let isDragging = false;
@@ -331,7 +331,9 @@ themeButton.addEventListener("click", () => {
     // Get current mode and switch
     const isNight = lighting.getMode() === "night";
     const newMode = isNight ? "day" : "night";
-    lighting.toggleLightMode(newMode);
+
+    const background = activeInteriorLocation ? interiors[activeInteriorLocation].background[newMode] : null;
+    lighting.toggleLightMode(newMode, background);
 
     // Update icon
     themeButton.classList.toggle("night", newMode === "night");
@@ -629,6 +631,8 @@ async function enterInterior(location){
 
         // Load and display interior
         const interior = await modelManager.enterInterior(location, interiorConfig.path);
+        activeInteriorLocation = location;
+        lighting.setBackground(interiorConfig.background[lighting.getMode()], 0);
 
         // Register interior interactions without particles
         hover.registerModel(interior, {particles: false});
@@ -654,10 +658,15 @@ async function enterInterior(location){
     }
     catch(error){
         console.error('Failed to enter interior:', error);
+
+        activeInteriorLocation = null;
+        lighting.setExteriorBackground(0);
+
         await transition.fadeFromBlack();
     }
 };
 
+// Check if can raycast object
 function isRaycastAllowed(target){
 
     if(!target) return false;
@@ -708,8 +717,13 @@ backButton.addEventListener('click', async (e) => {
         // Disable interior cam
         interiorCam.exit();
 
+        // Restore exterior background while screen is black
+        activeInteriorLocation = null;
+        lighting.setExteriorBackground(0);
+
         // Remove interior, restore street
         modelManager.exitInterior();
+        sky.setVisibility(true, lighting.getMode() === "night", true);
 
         // Restore street interaction
         hover.setActiveModel(street);
@@ -728,8 +742,6 @@ backButton.addEventListener('click', async (e) => {
         // Hide button
         toggleVisibleBack(false);
     });
-
-
 });
 
 // Prevent button clicks from triggering street interactions
