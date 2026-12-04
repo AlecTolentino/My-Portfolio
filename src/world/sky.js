@@ -346,24 +346,54 @@ function createDaySky(scene, camera){
 
     const group = new THREE.Group();
     group.name = "DaySky";
+
+    camera.getWorldPosition(group.position);
     scene.add(group);
 
     const dome = createSkyDome();
     group.add(dome);
 
-    function update(elapsedTime, dt){
+    const camPos = new THREE.Vector3();
+    const lastCamPos = new THREE.Vector3();
+    const jump = new THREE.Vector3();
 
-        // Keep the sky background centred on the camera
-        camera.getWorldPosition(group.position);
+    let hasCamPos = false;
+    let travelStep = 0;
+    let teleportStreak = 0;
 
-        // Animate clouds
+    function update(elapsedTime){
+
         dome.material.uniforms.uTime.value = elapsedTime;
+        camera.getWorldPosition(camPos);
+
+        if(!hasCamPos){
+
+            lastCamPos.copy(camPos);
+            hasCamPos = true;
+
+            return;
+        }
+
+        // Detect camera teleport
+        jump.copy(camPos).sub(lastCamPos);
+        const teleportDist = Math.max(MIN_TELEPORT_STEP, travelStep * TELEPORT_FACTOR);
+
+        if(jump.length() > teleportDist && teleportStreak < 2){
+
+            group.position.add(jump);
+            teleportStreak++;
+        }
+        else{
+
+            teleportStreak = 0;
+            travelStep += (jump.length() - travelStep) * 0.15;
+        }
+
+        lastCamPos.copy(camPos);
     };
 
     return {group, update};
 };
-
-// Create sky dome
 
 // Create sky dome
 function createSkyDome(){
@@ -371,9 +401,7 @@ function createSkyDome(){
     const geometry = new THREE.SphereGeometry(10000, 64, 48);
     const material = new THREE.ShaderMaterial({
 
-        uniforms: {
-            uTime: {value: 0}
-        },
+        uniforms: {uTime: {value: 0}},
 
         vertexShader: `
             varying vec3 vPosition;
@@ -392,9 +420,7 @@ function createSkyDome(){
 
         fragmentShader: `
             varying vec3 vPosition;
-
             uniform float uTime;
-
             #include <logdepthbuf_pars_fragment>
 
             // Random value from a 3D position
@@ -447,51 +473,33 @@ function createSkyDome(){
             }
 
             void main(){
-
                 #include <logdepthbuf_fragment>
-
                 vec3 direction = normalize(vPosition);
 
-                // ------------------------------------------------
-                // Base sky gradient
-                // ------------------------------------------------
+                // Base sky gradient -----------------------------------------------
 
                 float height = max(direction.y, 0.0);
 
                 vec3 horizon = vec3(0.75, 0.86, 0.98);
                 vec3 zenith = vec3(0.12, 0.48, 0.85);
 
-                vec3 skyColour = mix(
-                    horizon,
-                    zenith,
-                    pow(height, 0.65)
-                );
+                vec3 skyColour = mix(horizon, zenith, pow(height, 0.65));
 
-                // ------------------------------------------------
-                // Cloud positioning and movement
-                // ------------------------------------------------
-
+                // Cloud positioning and movement  ------------------------------------------------
                 vec3 cloudPosition = direction * vec3(9.0, 16.0, 18.0);
 
-                cloudPosition.x += uTime * 0.012;
-                cloudPosition.z += uTime * 0.004;
+                // Cloud animations
+                cloudPosition.x += uTime * 0.25;
+                cloudPosition.z += uTime * 0.08;
 
                 // Distort the cloud shapes
                 float distortion = fbm(cloudPosition * 0.5);
-
-                cloudPosition += vec3(
-                    distortion * 1.8,
-                    distortion * 0.5,
-                    distortion * 1.8
-                );
+                cloudPosition += vec3(distortion * 1.8, distortion * 0.5, distortion * 1.8);
 
                 // Main cloud formations
                 float cloudNoise = fbm(cloudPosition);
 
-                // ------------------------------------------------
-                // Cloud coverage
-                // ------------------------------------------------
-
+                // Cloud coverage --------------------------------------------
                 float clouds = smoothstep(0.48, 0.62, cloudNoise);
 
                 // Restrict clouds mostly to lower and middle sky
@@ -499,18 +507,12 @@ function createSkyDome(){
 
                 clouds *= cloudHeight;
 
-                // ------------------------------------------------
-                // Cloud shading
-                // ------------------------------------------------
+                // Cloud shading ------------------------------------------------
 
                 vec3 cloudShadow = vec3(0.72, 0.79, 0.88);
                 vec3 cloudWhite = vec3(1.0, 0.99, 0.96);
 
-                vec3 cloudColour = mix(
-                    cloudShadow,
-                    cloudWhite,
-                    smoothstep(0.58, 0.78, cloudNoise)
-                );
+                vec3 cloudColour = mix(cloudShadow, cloudWhite, smoothstep(0.58, 0.78, cloudNoise));
 
                 // Blend clouds into the sky
                 skyColour = mix(skyColour, cloudColour, clouds * 0.9);
