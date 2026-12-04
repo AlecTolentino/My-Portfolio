@@ -15,8 +15,8 @@ const SIGN = {
     sparkBurst: 45              // Sparks generated immediately on hover
 };
 
-// Building vars
-const BUILDING = {
+// Structure vars
+const STRUCTURE = {
     neonBoost: 0.8,
     faceTint: 0.22
 };
@@ -335,7 +335,7 @@ export function createHover({scene, camera}){
 
         // Set individual particle size
         sparks.size[i] = Math.min((0.16 + Math.random() * 0.12) * scale, 3);
-    }
+    };
 
     // Update all sparks
     function updateSparks(dt){
@@ -427,7 +427,7 @@ export function createHover({scene, camera}){
 
         // Determine whether sign or building
         const sign = isSign(root.name);
-        const config = sign ? SIGN : BUILDING;
+        const config = sign ? SIGN : STRUCTURE;
 
         // Store materials belonging to object
         const matList = [];
@@ -606,7 +606,7 @@ export function createHover({scene, camera}){
         }
 
         return record;
-    }
+    };
 
     // Register hoverable objects in model
     function registerModel(model, {particles = true} = {}){
@@ -640,7 +640,7 @@ export function createHover({scene, camera}){
 
         activeModel = model;
         activeRecords = registeredModels.get(model) || new Set();
-    }
+    };
 
     // Call once after the GLB loads: sets up every object with "Hover" in its name
     function setStreet(street){
@@ -652,7 +652,6 @@ export function createHover({scene, camera}){
     // HOVER IN / OUT --------------------------------------------------------------------------------------------------
     function hoverIn(record){
 
-        playSound('hover');
         const state = record.state;
 
         // Stop any previous animations
@@ -681,26 +680,26 @@ export function createHover({scene, camera}){
                 repeat: -1
             });
 
-        // Animate sign
+        // Animate sign  --------------------------------------------------------
         if(record.isSign){
 
             gsap.timeline().to(state, {
-                    w: 1.2,
-                    h: 0.78,
-                    duration: 0.1,
+                    w: 1.16,
+                    h: 0.88,
+                    duration: 0.12,
                     ease: 'power2.out'
 
                 }).to(state, {
-                    w: 0.9,
-                    h: 1.16,
-                    duration: 0.14,
+                    w: 0.94,
+                    h: 1.12,
+                    duration: 0.16,
                     ease: 'power2.inOut'
 
                 }).to(state, {
-                    w: 1.05,
-                    h: 1.05,
-                    duration: 0.9,
-                    ease: 'elastic.out(1,0.35)'
+                    w: 1.15,
+                    h: 1.15,
+                    duration: 0.5,
+                    ease: 'elastic.out(1, 0.5)'
                 });
 
             // Gen particles in allowed environment
@@ -720,28 +719,28 @@ export function createHover({scene, camera}){
         }
         else{
 
-            // Animate building
+            // Animate strucutres --------------------------------------------------------
             gsap.timeline()
                 .to(state, {
-                    w: 1.03,
-                    h: 0.97,
-                    duration: 0.1,
+                    w: 1.06,
+                    h: 0.96,
+                    duration: 0.12,
                     ease: 'power2.out'
                 })
                 .to(state, {
-                    w: 0.99,
-                    h: 1.025,
-                    duration: 0.14,
+                    w: 0.98,
+                    h: 1.04,
+                    duration: 0.16,
                     ease: 'power2.inOut'
                 })
                 .to(state, {
-                    w: 1.012,
-                    h: 1.012,
+                    w: 1.035,
+                    h: 1.035,
                     duration: 0.8,
                     ease: 'elastic.out(1,0.4)'
                 });
         }
-    }
+    };
 
     function hoverOut(record){
 
@@ -770,7 +769,7 @@ export function createHover({scene, camera}){
         gsap.to(state, {
             w: 1,
             h: 1,
-            duration: 0.35,
+            duration: 0.5,
             ease: 'power2.out',
 
             onComplete: () =>{
@@ -779,7 +778,7 @@ export function createHover({scene, camera}){
                 activeObjs.delete(record);
             }
         });
-    }
+    };
 
     // Change current hovered object
     function setHoveredRecord(record){
@@ -797,7 +796,7 @@ export function createHover({scene, camera}){
         if(curHoverObj){
             hoverIn(curHoverObj);
         }
-    }
+    };
 
     // Objects without "Hover" are ignored.
     function setHovered(obj){
@@ -806,7 +805,7 @@ export function createHover({scene, camera}){
 
         // Ignore objects not in active model
         setHoveredRecord(record && activeRecords.has(record) ? record : null);
-    }
+    };
 
     // APPLY ANIMATION TO OBJECT --------------------------------------------------------------------------------------
     const scaleVec = new THREE.Vector3();
@@ -913,7 +912,7 @@ export function createHover({scene, camera}){
                 pin.obj.matrix.decompose(pin.obj.position, pin.obj.quaternion, pin.obj.scale);
             }
         }
-    }
+    };
 
     // UPDATE ---------------------------------------------------------------------------------------------------------
     // Call once per frame. `blocked` = true while dragging / auto-navigating
@@ -950,7 +949,7 @@ export function createHover({scene, camera}){
 
         // Update particles
         updateSparks(dt);
-    }
+    };
 
     // Return functions used by main.js
     return {setStreet, registerModel, setActiveModel, setHovered, update,
@@ -963,4 +962,4 @@ export function createHover({scene, camera}){
             return curHoverObj ? curHoverObj.root : null;
         }
     };
-}
+};

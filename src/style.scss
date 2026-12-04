@@ -234,20 +234,22 @@ html, body {
 // Back button
 #back-button {
   position: fixed;
-  top: max(28px, env(safe-area-inset-top));
-  left: max(28px, env(safe-area-inset-left));
+  top: max(45px, env(safe-area-inset-top));
+  left: max(45px, env(safe-area-inset-left));
   z-index: 100;
 
-  width: 60px;
-  height: 60px;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  flex-shrink: 0;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
   background: #d9edff;
-  border: 2px solid #82bfff;
-  border-radius: 18px;
+  border: 8px solid #82bfff;
+  border-radius: 1.2rem;
 
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.2),
@@ -264,13 +266,13 @@ html, body {
 
   transition:
     opacity 0.25s ease,
-    transform 0.25s ease,
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
     background 0.2s ease,
     box-shadow 0.2s ease;
 
   img {
-    width: 45px;
-    height: 45px;
+    width: 50px;
+    height: 50px;
     object-fit: contain;
   }
 
@@ -283,6 +285,71 @@ html, body {
 
   &:hover {
     background: #b9ddff;
+    transform: translateX(0) scale(1.2) rotate(-8deg);
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.2),
+      0 0 18px rgba(80, 165, 255, 0.5);
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+// Day / night toggle
+#theme-button {
+  position: fixed;
+  top: max(45px, env(safe-area-inset-top));
+  right: max(45px, env(safe-area-inset-right));
+  z-index: 100;
+
+  padding: 10px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #d9edff;
+  border: 8px solid #82bfff;
+  border-radius: 1.2rem;
+
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.2),
+    0 0 12px rgba(80, 165, 255, 0.25);
+
+  color: #17171c;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  svg {
+    width: 40px;
+    height: 40px;
+    overflow: visible;
+  }
+
+  .moon-svg {
+    display: none;
+  }
+
+  &.night {
+    .sun-svg {
+      display: none;
+    }
+
+    .moon-svg {
+      display: block;
+    }
+  }
+
+  &:hover {
+    background: #b9ddff;
+    transform: scale(1.2) rotate(8deg);
     box-shadow:
       0 4px 14px rgba(0, 0, 0, 0.2),
       0 0 18px rgba(80, 165, 255, 0.5);
@@ -316,4 +383,77 @@ html, body {
     50% {
         transform: scale(1.045);
     }
+}
+
+
+// MOBILE HANDLING -----------------------------------------------------------------------
+@media (max-width: 600px) {
+
+  // Loading screen
+  #loading-screen {
+    --loading-scale: clamp(0.35, min(calc(88vw / 620px), calc(88svh / 477px)), 1);
+
+    .loading-content {
+      width: 620px;
+      max-width: none;
+      zoom: var(--loading-scale);
+    }
+
+    .loading-label {
+      white-space: nowrap;
+    }
+
+    // Scale the start button separately in the ready state
+    &.ready {
+      .loading-content {
+        zoom: 1;
+      }
+
+      #start-button:not(:disabled) {
+        zoom: var(--loading-scale);
+      }
+    }
+
+    #start-button {
+      white-space: nowrap;
+    }
+  }
+
+  // Back button
+  #back-button {
+    top: max(env(safe-area-inset-top), clamp(12px, 4vw, 20px));
+    left: max(env(safe-area-inset-left), clamp(12px, 4vw, 20px));
+    width: clamp(48px, 15vw, 58px);
+    height: clamp(48px, 15vw, 58px);
+    border-width: clamp(5px, 1.5vw, 6px);
+
+    img {
+      width: clamp(30px, 10vw, 38px);
+      height: clamp(30px, 10vw, 38px);
+    }
+  }
+
+  // Theme button
+  #theme-button {
+    top: max(env(safe-area-inset-top), clamp(12px, 4vw, 20px));
+    right: max(env(safe-area-inset-right), clamp(12px, 4vw, 20px));
+    padding: clamp(5px, 1.8vw, 7px);
+    border-width: clamp(5px, 1.5vw, 6px);
+
+    svg {
+      width: clamp(26px, 8.2vw, 32px);
+      height: clamp(26px, 8.2vw, 32px);
+    }
+  }
+
+  // Touch behaviour
+  #back-button:hover,
+  #theme-button:hover {
+    transform: none;
+  }
+
+  #back-button:active,
+  #theme-button:active {
+    transform: scale(0.92);
+  }
 }

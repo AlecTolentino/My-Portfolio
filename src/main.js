@@ -33,6 +33,9 @@ loadingScreen.style.visibility = 'visible';
 // Back button
 const backButton = document.querySelector('#back-button');
 
+// Day / night toggle
+const themeButton = document.querySelector('#theme-button');
+
 // Loading progress
 let experienceStarted = false;
 let loadingComplete = false;
@@ -69,6 +72,7 @@ const sizes = {
 let street = null;
 let lastFrameTime = performance.now();
 let activeStructureEntrance = null;
+let activeInteriorLocation = null;
 
 // Movement vars
 let isDragging = false;
@@ -321,6 +325,30 @@ window.addEventListener("keydown", (e) => {
 
 }, {passive:false});
 
+// Day night listener
+themeButton.addEventListener("click", () => {
+
+    // Get current mode and switch
+    const isNight = lighting.getMode() === "night";
+    const newMode = isNight ? "day" : "night";
+
+    const background = activeInteriorLocation ? interiors[activeInteriorLocation].background[newMode] : null;
+    lighting.toggleLightMode(newMode, background);
+
+    // Update icon
+    themeButton.classList.toggle("night", newMode === "night");
+    themeButton.setAttribute("aria-label", newMode === "night" ? "Switch to day mode" : "Switch to night mode");
+
+    playSound("click");
+});
+
+// Set intial button to current mode
+themeButton.classList.toggle('night', lighting.getMode() === "night");
+
+// Prevent uncessary itnreactions
+themeButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+themeButton.addEventListener('pointerup', (e) => e.stopPropagation());
+
 // VISUALS ----------------------------------------------------------------------------------------------------
 
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true});
@@ -528,7 +556,7 @@ function updateLoadingScreen(dt){
 
     loadingBarFill.style.width = `${progress}%`;
     loadingPercent.textContent = `${progress}%`;
-}
+};
 
 const LOADING_ROTATION = 8;
 const LOADING_PERSPECTIVE = 700;
@@ -603,6 +631,8 @@ async function enterInterior(location){
 
         // Load and display interior
         const interior = await modelManager.enterInterior(location, interiorConfig.path);
+        activeInteriorLocation = location;
+        lighting.setBackground(interiorConfig.background[lighting.getMode()], 0);
 
         // Register interior interactions without particles
         hover.registerModel(interior, {particles: false});
@@ -628,10 +658,15 @@ async function enterInterior(location){
     }
     catch(error){
         console.error('Failed to enter interior:', error);
+
+        activeInteriorLocation = null;
+        lighting.setExteriorBackground(0);
+
         await transition.fadeFromBlack();
     }
 };
 
+// Check if can raycast object
 function isRaycastAllowed(target){
 
     if(!target) return false;
@@ -682,8 +717,13 @@ backButton.addEventListener('click', async (e) => {
         // Disable interior cam
         interiorCam.exit();
 
+        // Restore exterior background while screen is black
+        activeInteriorLocation = null;
+        lighting.setExteriorBackground(0);
+
         // Remove interior, restore street
         modelManager.exitInterior();
+        sky.setVisibility(true, lighting.getMode() === "night", true);
 
         // Restore street interaction
         hover.setActiveModel(street);
@@ -702,8 +742,6 @@ backButton.addEventListener('click', async (e) => {
         // Hide button
         toggleVisibleBack(false);
     });
-
-
 });
 
 // Prevent button clicks from triggering street interactions
@@ -713,7 +751,7 @@ backButton.addEventListener('pointerup', (e) => e.stopPropagation());
 // Show / hide back button
 function toggleVisibleBack(visible){
     backButton.classList.toggle('visible', visible);
-}
+};
 
 // Cam position helper  -------------------------------------------------------------------------------------
 const DEBUC_CAM = true;

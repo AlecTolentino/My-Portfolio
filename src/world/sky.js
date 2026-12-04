@@ -1,5 +1,6 @@
 
 import * as THREE from 'three';
+import gsap from 'gsap';
 
 const STAR_COUNT = 2400;
 const STAR_RADIUS = 20000;
@@ -29,6 +30,7 @@ export function createSky({scene, camera, forward}){
 
     const starField = createStarField(scene, camera, forward);
     const daySky = createDaySky(scene, camera, forward);
+    let visibilityState = null;
 
     const neededFar = (STAR_RADIUS * 2 + SECTION_LENGTH * 2) * 1.05;
 
@@ -37,16 +39,64 @@ export function createSky({scene, camera, forward}){
         camera.updateProjectionMatrix();
     }
 
+    // Update sky animations
     function update(elapsedTime){
 
         starField.update(elapsedTime);
         daySky.update(elapsedTime);
     };
 
-    function setVisibility(isExterior, isNight){
+    // Set sky visibility on switches
+    function setVisibility(isExterior, isNight, instant = false){
 
-        starField.group.visible = isExterior && isNight;
-        daySky.group.visible = isExterior && !isNight;
+        const state = `${isExterior}-${isNight}`;
+        if(state === visibilityState && !instant) return;
+        visibilityState = state;
+
+        // Determine whcih sky should be visible
+        const starOpacity = isExterior && isNight ? 1 : 0;
+        const dayOpacity = isExterior && !isNight ? 1 : 0;
+
+        // Cancel previous fades to prevent overlapping transitions
+        gsap.killTweensOf(starField.material.uniforms.uOpacity);
+        gsap.killTweensOf(daySky.material.uniforms.uOpacity);
+
+        // Hide sky completely inside interiors
+        if(!isExterior || instant){
+
+            starField.group.visible = starOpacity > 0;
+            daySky.group.visible = dayOpacity > 0;
+
+            starField.material.uniforms.uOpacity.value = starOpacity;
+            daySky.material.uniforms.uOpacity.value = dayOpacity;
+
+            return;
+        }
+
+        // Fade between the daytime and nighttime skies
+        const duration = 1.5;
+        const ease = "power2.inOut";
+
+        if(starOpacity > 0) starField.group.visible = true;
+        if(dayOpacity > 0) daySky.group.visible = true;
+
+        // Night animation
+        gsap.to(starField.material.uniforms.uOpacity, {
+            value: starOpacity, duration, ease,
+
+            onComplete: () => {
+                if(visibilityState === state && starOpacity === 0) starField.group.visible = false;
+            }
+        });
+
+        // Day animation
+        gsap.to(daySky.material.uniforms.uOpacity, {
+            value: dayOpacity, duration, ease,
+
+            onComplete: () => {
+                if(visibilityState === state && dayOpacity === 0) daySky.group.visible = false;
+            }
+        });
     };
 
     return {update, setVisibility,
@@ -55,7 +105,7 @@ export function createSky({scene, camera, forward}){
             daySky: daySky.group
         }
     };
-}
+};
 
 // Shared camera tracking and teleport compensation
 function createCameraTracker(camera, group){
@@ -110,6 +160,8 @@ function createStarField(scene, camera, forward){
 
     const group = new THREE.Group();
     group.name = "StarField";
+    group.visible = true;
+
     scene.add(group);
 
     const material = createStarMaterial();
@@ -166,7 +218,7 @@ function createStarField(scene, camera, forward){
         }
     };
 
-    return {group, update};
+    return {group, update, material};
 };
 
 // Set star placement
@@ -284,7 +336,7 @@ function createStarMaterial(){
 
     return new THREE.ShaderMaterial({
 
-        uniforms: {uTime: {value: 0}, uPixelRatio: {value: Math.min(window.devicePixelRatio || 1, 2)}},
+        uniforms: {uTime: {value: 0}, uPixelRatio: {value: Math.min(window.devicePixelRatio || 1, 2)}, uOpacity: {value: 0}},
 
         vertexShader: `
             #include <common>
@@ -324,6 +376,7 @@ function createStarMaterial(){
 
             varying vec3 vColour;
             varying float vBrightness;
+            uniform float uOpacity;
 
             void main(){
 
@@ -338,7 +391,7 @@ function createStarMaterial(){
                 core *= core;
 
                 float halo = smoothstep(1.0, 0.55, distanceFromCentre) * 0.22;
-                float alpha = (core + halo) * vBrightness;
+                float alpha = (core + halo) * vBrightness * uOpacity;
 
                 if(alpha < 0.004) discard;
 
@@ -351,20 +404,17 @@ function createStarMaterial(){
         depthTest: true,
         depthWrite: false
     });
-}
+};
 
-// Transition between 2 edges
-function smoothstep(edge0, edge1, x){
-
-    const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
-    return t * t * (3 - 2 * t);
-}
+// Daytime ------------------------------------------------------------------------------
 
 // Daytime sky
 function createDaySky(scene, camera, forward){
 
     const group = new THREE.Group();
     group.name = "DaySky";
+    group.visible = true;
+
     scene.add(group);
 
     const forwardDir = forward.clone().normalize();
@@ -395,7 +445,7 @@ function createDaySky(scene, camera, forward){
         dome.material.uniforms.uTime.value = elapsedTime;
     };
 
-    return {group, update};
+    return {group, update, material: dome.material};
 };
 
 // Create sky dome
@@ -404,7 +454,7 @@ function createSkyDome(forward){
     const geometry = new THREE.SphereGeometry(10000, 64, 48);
     const material = new THREE.ShaderMaterial({
 
-        uniforms: {uTime: {value: 0}, uForward: {value: forward.clone()}, uCameraPosition: {value: new THREE.Vector3()}},
+        uniforms: {uTime: {value: 0}, uForward: {value: forward.clone()}, uCameraPosition: {value: new THREE.Vector3()}, uOpacity: {value: 0}},
 
         vertexShader: `
             varying vec3 vWorldDirection;
@@ -427,6 +477,7 @@ function createSkyDome(forward){
             uniform vec3 uCameraPosition;
 
             uniform float uTime;
+            uniform float uOpacity;
 
             #include <logdepthbuf_pars_fragment>
 
@@ -527,14 +578,14 @@ function createSkyDome(forward){
 
                 // Blend clouds into the sky
                 skyColour = mix(skyColour, cloudColour, clouds * 0.9);
-                gl_FragColor = vec4(skyColour, 1.0);
+                gl_FragColor = vec4(skyColour, uOpacity);
             }
         `,
 
         side: THREE.BackSide,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false,
-        transparent: false
+        transparent: true
     });
 
     const mesh = new THREE.Mesh(geometry, material);
@@ -543,4 +594,13 @@ function createSkyDome(forward){
     mesh.renderOrder = -1000;
 
     return mesh;
+};
+
+// Other -------------------------------------------------------------------------------------------
+
+// Transition between 2 edges
+function smoothstep(edge0, edge1, x){
+
+    const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
 };
