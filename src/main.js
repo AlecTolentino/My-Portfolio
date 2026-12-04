@@ -33,6 +33,9 @@ loadingScreen.style.visibility = 'visible';
 // Back button
 const backButton = document.querySelector('#back-button');
 
+// Day / night toggle
+const themeButton = document.querySelector('#theme-button');
+
 // Loading progress
 let experienceStarted = false;
 let loadingComplete = false;
@@ -320,6 +323,28 @@ window.addEventListener("keydown", (e) => {
     if(e.key === "ArrowLeft") streetCam.moveBy(-1);
 
 }, {passive:false});
+
+// Day night listener
+themeButton.addEventListener("click", () => {
+
+    // Get current mode and switch
+    const isNight = lighting.getMode() === "night";
+    const newMode = isNight ? "day" : "night";
+    lighting.toggleLightMode(newMode);
+
+    // Update icon
+    themeButton.classList.toggle("night", newMode === "night");
+    themeButton.setAttribute("aria-label", newMode === "night" ? "Switch to day mode" : "Switch to night mode");
+
+    playSound("click");
+});
+
+// Set intial button to current mode
+themeButton.classList.toggle('night', lighting.getMode() === "night");
+
+// Prevent uncessary itnreactions
+themeButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+themeButton.addEventListener('pointerup', (e) => e.stopPropagation());
 
 // VISUALS ----------------------------------------------------------------------------------------------------
 

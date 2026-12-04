@@ -35,7 +35,7 @@ export function createLighting({scene}){
     };
     
     // Initial mode
-    toggleLightMode("day");
+    toggleLightMode("night");
     return {toggleLightMode, getMode: () => curMode};
 
     // Helpers ------------------------------------------------------------------------------------------------------------------------

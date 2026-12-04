@@ -293,6 +293,70 @@ html, body {
   }
 }
 
+// Day / night toggle
+#theme-button {
+  position: fixed;
+  top: max(28px, env(safe-area-inset-top));
+  right: max(28px, env(safe-area-inset-right));
+  z-index: 100;
+
+  width: 60px;
+  height: 60px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #d9edff;
+  border: 3px solid #82bfff;
+  border-radius: 18px;
+
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.2),
+    0 0 12px rgba(80, 165, 255, 0.25);
+
+  color: #17171c;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+
+  svg {
+    width: 34px;
+    height: 34px;
+    overflow: visible;
+  }
+
+  .moon-svg {
+    display: none;
+  }
+
+  &.night {
+    .sun-svg {
+      display: none;
+    }
+
+    .moon-svg {
+      display: block;
+    }
+  }
+
+  &:hover {
+    background: #b9ddff;
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.2),
+      0 0 18px rgba(80, 165, 255, 0.5);
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
 // Animations
 @keyframes loading-enter {
 
