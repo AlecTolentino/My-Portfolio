@@ -384,3 +384,76 @@ html, body {
         transform: scale(1.045);
     }
 }
+
+
+// MOBILE HANDLING -----------------------------------------------------------------------
+@media (max-width: 600px) {
+
+  // Loading screen
+  #loading-screen {
+    --loading-scale: clamp(0.35, min(calc(88vw / 620px), calc(88svh / 477px)), 1);
+
+    .loading-content {
+      width: 620px;
+      max-width: none;
+      zoom: var(--loading-scale);
+    }
+
+    .loading-label {
+      white-space: nowrap;
+    }
+
+    // Scale the start button separately in the ready state
+    &.ready {
+      .loading-content {
+        zoom: 1;
+      }
+
+      #start-button:not(:disabled) {
+        zoom: var(--loading-scale);
+      }
+    }
+
+    #start-button {
+      white-space: nowrap;
+    }
+  }
+
+  // Back button
+  #back-button {
+    top: max(env(safe-area-inset-top), clamp(12px, 4vw, 20px));
+    left: max(env(safe-area-inset-left), clamp(12px, 4vw, 20px));
+    width: clamp(48px, 15vw, 58px);
+    height: clamp(48px, 15vw, 58px);
+    border-width: clamp(5px, 1.5vw, 6px);
+
+    img {
+      width: clamp(30px, 10vw, 38px);
+      height: clamp(30px, 10vw, 38px);
+    }
+  }
+
+  // Theme button
+  #theme-button {
+    top: max(env(safe-area-inset-top), clamp(12px, 4vw, 20px));
+    right: max(env(safe-area-inset-right), clamp(12px, 4vw, 20px));
+    padding: clamp(5px, 1.8vw, 7px);
+    border-width: clamp(5px, 1.5vw, 6px);
+
+    svg {
+      width: clamp(26px, 8.2vw, 32px);
+      height: clamp(26px, 8.2vw, 32px);
+    }
+  }
+
+  // Touch behaviour
+  #back-button:hover,
+  #theme-button:hover {
+    transform: none;
+  }
+
+  #back-button:active,
+  #theme-button:active {
+    transform: scale(0.92);
+  }
+}
