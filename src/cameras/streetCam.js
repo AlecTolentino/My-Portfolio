@@ -322,6 +322,10 @@ export function createStreetCamera({camera,locations,entranceLocations,
             return isAtEntrance;
         },
 
+        getForwardDirection(){
+            return forward.clone();
+        },
+
         setAtEntrance(value){
             isAtEntrance = value;
 

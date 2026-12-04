@@ -9,11 +9,13 @@ import {createFreeCamera} from './cameras/freeCam.js';
 import {createInteriorCamera} from './cameras/interiorCam.js';
 import {createHover} from './interactions/hover.js';
 import {createRaycasting} from './interactions/raycasting.js';
+import {createLighting} from './lighting/lighting.js';
 import {createModelManager } from './systems/modelManager.js'
 import {createShuttleAnimation} from './systems/shuttleAnimation.js';
 import {playSound, setHoverSound, unlockAudio} from './systems/sound.js';
 import {createTransitions} from './systems/transitions.js';
 import {interiors} from './world/interiors.js';
+import {createSky} from './world/sky.js';
 
 const canvas = document.querySelector("#experience-canvas")
 canvas.style.touchAction = "none";
@@ -137,6 +139,9 @@ const scene = new THREE.Scene()
 scene.background = new THREE.Color(0xbfd8f0);
 
 const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 850);
+scene.add(camera);
+
+const lighting = createLighting({scene});
 
 // Street cam controller
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
@@ -172,6 +177,8 @@ const streetCam = createStreetCamera({camera, locations, entranceLocations,
         enterInterior(location);
     }
 });
+
+const sky = createSky({scene, camera, forward: streetCam.getForwardDirection()});
 
 // Create interior cam
 const interiorCam = createInteriorCamera({camera, canvas});
@@ -352,14 +359,6 @@ const modelManager = createModelManager({scene, gltfLoader});
 // Scene transition
 const transition = createTransitions({duration: FADE_FROM_BLACK_TIME});
 
-// TEMP DAYLIGHT ------------------------------------------------------------------------------------
-
-const skyFill = new THREE.HemisphereLight(0xeaf4ff, 0x77717a, 1.3);
-const sun = new THREE.DirectionalLight(0xfff1df, 1.8);
-
-sun.position.set(100, 200, 80);
-scene.add(skyFill, sun);
-
 // Street  visuals etc ----------------------------------------------------------------------------------------------------------------------
 
 gltfLoader.load('/world_models/Main_street.glb', (gltf) => {
@@ -389,7 +388,6 @@ gltfLoader.load('/world_models/Main_street.glb', (gltf) => {
         console.error("No found road");
         return;
     }
-
     const roadLen = roadBox.max.z - roadBox.min.z;
     streetCam.setModelBounds(roadBox.min.z, roadBox.max.z);
 
@@ -448,6 +446,9 @@ function render() {
 
     // Interior cam management
     if(modelManager.isInside) interiorCam.update(dt);
+
+    sky.update(performance.now() / 1000, dt);
+    sky.setVisibility(!modelManager.isInside, lighting.getMode() === "night");
 
     // Update hover animations and particles
     const hoverBlocked = (streetCam.isNavigating && performance.now() > hoverHoldUntil) || (isDragging && dragged) || freeCamera?.enabled;
@@ -559,6 +560,7 @@ function getEntrancePos(location){
 };
 
 // HELPERS ------------------------------------------------------------------------------------------------------------
+
 // Create looping street
 function createLoop(model, repeatDistance){
 
