@@ -16,6 +16,7 @@ import {playSound, setHoverSound, unlockAudio} from './systems/sound.js';
 import {createTransitions} from './systems/transitions.js';
 import {interiors} from './world/interiors.js';
 import {createSky} from './world/sky.js';
+import { GTAOShader } from 'three/examples/jsm/Addons.js';
 
 const canvas = document.querySelector("#experience-canvas")
 canvas.style.touchAction = "none";
@@ -553,7 +554,7 @@ function updateLoadingScreen(dt){
 
     loadingBarFill.style.width = `${progress}%`;
     loadingPercent.textContent = `${progress}%`;
-}
+};
 
 const LOADING_ROTATION = 8;
 const LOADING_PERSPECTIVE = 700;
@@ -738,7 +739,7 @@ backButton.addEventListener('pointerup', (e) => e.stopPropagation());
 // Show / hide back button
 function toggleVisibleBack(visible){
     backButton.classList.toggle('visible', visible);
-}
+};
 
 // Cam position helper  -------------------------------------------------------------------------------------
 const DEBUC_CAM = true;

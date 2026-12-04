@@ -234,8 +234,8 @@ html, body {
 // Back button
 #back-button {
   position: fixed;
-  top: max(28px, env(safe-area-inset-top));
-  left: max(28px, env(safe-area-inset-left));
+  top: max(45px, env(safe-area-inset-top));
+  left: max(45px, env(safe-area-inset-left));
   z-index: 100;
 
   width: 76px;
@@ -266,7 +266,7 @@ html, body {
 
   transition:
     opacity 0.25s ease,
-    transform 0.25s ease,
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
     background 0.2s ease,
     box-shadow 0.2s ease;
 
@@ -285,6 +285,7 @@ html, body {
 
   &:hover {
     background: #b9ddff;
+    transform: translateX(0) scale(1.2) rotate(-8deg);
     box-shadow:
       0 4px 14px rgba(0, 0, 0, 0.2),
       0 0 18px rgba(80, 165, 255, 0.5);
@@ -298,8 +299,8 @@ html, body {
 // Day / night toggle
 #theme-button {
   position: fixed;
-  top: max(28px, env(safe-area-inset-top));
-  right: max(28px, env(safe-area-inset-right));
+  top: max(45px, env(safe-area-inset-top));
+  right: max(45px, env(safe-area-inset-right));
   z-index: 100;
 
   padding: 10px;
@@ -321,10 +322,10 @@ html, body {
   touch-action: manipulation;
 
   transition:
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
     background 0.2s ease,
     border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+    box-shadow 0.2s ease;
 
   svg {
     width: 40px;
@@ -348,6 +349,7 @@ html, body {
 
   &:hover {
     background: #b9ddff;
+    transform: scale(1.2) rotate(8deg);
     box-shadow:
       0 4px 14px rgba(0, 0, 0, 0.2),
       0 0 18px rgba(80, 165, 255, 0.5);
