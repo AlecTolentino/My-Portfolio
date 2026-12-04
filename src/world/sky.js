@@ -1,7 +1,8 @@
+
 import * as THREE from 'three';
 
 const STAR_COUNT = 2400;
-const STAR_RADIUS =  20000; 
+const STAR_RADIUS = 20000;
 const STAR_FORWARD_OFFSET = STAR_RADIUS;
 
 // Starfield sections
@@ -11,7 +12,7 @@ const STARS_PER_SECTION = Math.floor(STAR_COUNT / SECTION_COUNT);
 const RECYCLE_THRESHOLD = 0.5;
 const STAR_SPREAD_LENGTH = SECTION_LENGTH * 2;
 
-// Sky move between copies
+// Sky movement between copies
 const TELEPORT_FACTOR = 12;
 const MIN_TELEPORT_STEP = 40;
 
@@ -20,8 +21,6 @@ const CLUSTER = 0.1;
 const MAX_POINT_SIZE = 8;
 const MIN_POINT_SIZE = 2;
 
-// RADIUS x DRIFT ERROR needs to be above street len
-
 const clusterNormal = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
 const clusterAxisA = new THREE.Vector3(1, 0, 0).cross(clusterNormal).normalize();
 const clusterAxisB = clusterNormal.clone().cross(clusterAxisA).normalize();
@@ -29,7 +28,7 @@ const clusterAxisB = clusterNormal.clone().cross(clusterAxisA).normalize();
 export function createSky({scene, camera, forward}){
 
     const starField = createStarField(scene, camera, forward);
-    const daySky = createDaySky(scene, camera);
+    const daySky = createDaySky(scene, camera, forward);
 
     const neededFar = (STAR_RADIUS * 2 + SECTION_LENGTH * 2) * 1.05;
 
@@ -38,10 +37,10 @@ export function createSky({scene, camera, forward}){
         camera.updateProjectionMatrix();
     }
 
-    function update(elapsedTime, dt){
+    function update(elapsedTime){
 
         starField.update(elapsedTime);
-        daySky.update(elapsedTime, dt);
+        daySky.update(elapsedTime);
     };
 
     function setVisibility(isExterior, isNight){
@@ -50,14 +49,58 @@ export function createSky({scene, camera, forward}){
         daySky.group.visible = isExterior && !isNight;
     };
 
-    return {
-        update,
-        setVisibility,
+    return {update, setVisibility,
         group: {
             starField: starField.group,
             daySky: daySky.group
         }
     };
+}
+
+// Shared camera tracking and teleport compensation
+function createCameraTracker(camera, group){
+
+    const camPos = new THREE.Vector3();
+    const lastCamPos = new THREE.Vector3();
+    const jump = new THREE.Vector3();
+
+    let hasCamPos = false;
+    let travelStep = 0;
+    let teleportStreak = 0;
+
+    function update(){
+
+        camera.getWorldPosition(camPos);
+
+        if(!hasCamPos){
+
+            group.position.copy(camPos);
+            lastCamPos.copy(camPos);
+            hasCamPos = true;
+
+            return false;
+        }
+
+        jump.copy(camPos).sub(lastCamPos);
+        const teleportDist = Math.max(MIN_TELEPORT_STEP, travelStep * TELEPORT_FACTOR);
+        const teleported = jump.length() > teleportDist && teleportStreak < 2;
+
+        if(teleported){
+
+            group.position.add(jump);
+            teleportStreak++;
+        }
+        else{
+
+            teleportStreak = 0;
+            travelStep += (jump.length() - travelStep) * 0.15;
+        }
+
+        lastCamPos.copy(camPos);
+        return teleported;
+    };
+
+    return {update, camPos};
 };
 
 // Helpers ---------------------------------------------------------------------------------------------------------------
@@ -88,51 +131,22 @@ function createStarField(scene, camera, forward){
         sections.push(section);
     }
 
-    const camPos = new THREE.Vector3();
-    const lastCamPos = new THREE.Vector3();
-    const jump = new THREE.Vector3();
-
-    let hasCamPos = false;
-    let travelStep = 0;
-    let teleportStreak = 0;
-
+    const tracker = createCameraTracker(camera, group);
     function update(elapsedTime){
 
         material.uniforms.uTime.value = elapsedTime;
-        camera.getWorldPosition(camPos);
 
-        if(!hasCamPos){
+        const teleported = tracker.update();
 
-            group.position.copy(camPos);
-            lastCamPos.copy(camPos);
-            hasCamPos = true;
-
-            return;
-        }
-
-        // Jump to next street copy
-        jump.copy(camPos).sub(lastCamPos);
-        const teleportDist = Math.max(MIN_TELEPORT_STEP, travelStep * TELEPORT_FACTOR);
-
-        if(jump.length() > teleportDist && teleportStreak < 2){
-
-            group.position.add(jump);
-            teleportStreak++;
-        }
-        else{
-
-            teleportStreak = 0;
-            travelStep += (jump.length() - travelStep) * 0.15;
+        if(!teleported){
             recycleSections();
         }
-
-        lastCamPos.copy(camPos);
     };
 
     // Recycle sections behind the camera
     function recycleSections(){
 
-        const cameraLocalZ = camPos.z - group.position.z;
+        const cameraLocalZ = tracker.camPos.z - group.position.z;
         const threshold = SECTION_LENGTH * RECYCLE_THRESHOLD;
 
         sections.sort((a, b) => a.position.z - b.position.z);
@@ -170,14 +184,16 @@ function createStarGeometry(count, forward){
 
     let i = 0;
 
-    // Keep generating until  section has enough stars
     while(i < count){
 
         // Clump stars
         if(Math.random() < CLUSTER){
 
             direction.copy(clusterStars());
-            if(direction.y < HORIZON_FADE) direction.copy(spreadStars());
+
+            if(direction.y < HORIZON_FADE){
+                direction.copy(spreadStars());
+            }
         }
         else{
             direction.copy(spreadStars());
@@ -191,22 +207,23 @@ function createStarGeometry(count, forward){
         const y = direction.y * STAR_RADIUS + forward.y * STAR_FORWARD_OFFSET;
         const starZ = z + forward.z * STAR_FORWARD_OFFSET;
 
-        // Store position
         positions[i * 3 + 0] = x;
         positions[i * 3 + 1] = y;
         positions[i * 3 + 2] = starZ;
 
         // Make some stars big
         const magnitude = Math.pow(Math.random(), 2.6);
+
         sizes[i] = THREE.MathUtils.lerp(MIN_POINT_SIZE, MAX_POINT_SIZE, magnitude);
-        brightness[i] = THREE.MathUtils.lerp(0.5, 1, magnitude) * smoothstep(0, HORIZON_FADE, direction.y);
+        brightness[i] = THREE.MathUtils.lerp(0.5, 1, magnitude) *
+            smoothstep(0, HORIZON_FADE, direction.y);
 
         // Random start + speed twinkle
         phases[i] = Math.random() * Math.PI * 2;
         speeds[i] = 0.6 + Math.random() * 1.9;
 
-        // Create colour and store
         colour.copy(randomStarColour());
+
         colours[i * 3 + 0] = colour.r;
         colours[i * 3 + 1] = colour.g;
         colours[i * 3 + 2] = colour.b;
@@ -228,6 +245,7 @@ function createStarGeometry(count, forward){
 
 // Spread stars
 function spreadStars(){
+
     const y = Math.random();
     const radius = Math.sqrt(1 - y * y);
     const angle = Math.random() * Math.PI * 2;
@@ -245,7 +263,7 @@ function clusterStars(){
         .addScaledVector(clusterAxisA, Math.cos(angle))
         .addScaledVector(clusterAxisB, Math.sin(angle))
         .addScaledVector(clusterNormal, spread)
-        .normalize()
+        .normalize();
 };
 
 // Random star colour
@@ -261,13 +279,12 @@ function randomStarColour(){
     return colour;
 };
 
-// Star material 
+// Star material
 function createStarMaterial(){
+
     return new THREE.ShaderMaterial({
-        uniforms: {
-            uTime: {value: 0},
-            uPixelRatio: {value: Math.min(window.devicePixelRatio || 1, 2)}
-        },
+
+        uniforms: {uTime: {value: 0}, uPixelRatio: {value: Math.min(window.devicePixelRatio || 1, 2)}},
 
         vertexShader: `
             #include <common>
@@ -297,7 +314,6 @@ function createStarMaterial(){
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
                 #include <logdepthbuf_vertex>
 
-                // Brighter stars larger
                 gl_PointSize = aSize * uPixelRatio * (0.9 + 0.2 * brightness);
             }
         `,
@@ -310,10 +326,12 @@ function createStarMaterial(){
             varying float vBrightness;
 
             void main(){
+
                 #include <logdepthbuf_fragment>
 
                 vec2 offset = gl_PointCoord - 0.5;
                 float distanceFromCentre = length(offset) * 2.0;
+
                 if(distanceFromCentre > 1.0) discard;
 
                 float core = smoothstep(1.0, 0.0, distanceFromCentre);
@@ -321,97 +339,82 @@ function createStarMaterial(){
 
                 float halo = smoothstep(1.0, 0.55, distanceFromCentre) * 0.22;
                 float alpha = (core + halo) * vBrightness;
+
                 if(alpha < 0.004) discard;
 
                 gl_FragColor = vec4(vColour, alpha);
             }
         `,
 
-        // Additive blending 
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthTest: true,
         depthWrite: false
     });
-};
+}
 
-// Transiton between 2 edges
+// Transition between 2 edges
 function smoothstep(edge0, edge1, x){
+
     const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
     return t * t * (3 - 2 * t);
-};
+}
 
-// Day time
-function createDaySky(scene, camera){
+// Daytime sky
+function createDaySky(scene, camera, forward){
 
     const group = new THREE.Group();
     group.name = "DaySky";
-
-    camera.getWorldPosition(group.position);
     scene.add(group);
 
-    const dome = createSkyDome();
+    const forwardDir = forward.clone().normalize();
+    const dome = createSkyDome(forwardDir);
     group.add(dome);
 
-    const camPos = new THREE.Vector3();
+    const tracker = createCameraTracker(camera, group);
     const lastCamPos = new THREE.Vector3();
-    const jump = new THREE.Vector3();
-
-    let hasCamPos = false;
-    let travelStep = 0;
-    let teleportStreak = 0;
+    const continuousCamPos = new THREE.Vector3();
+    let hasPosition = false;
 
     function update(elapsedTime){
 
+        const teleported = tracker.update();
+        group.position.copy(tracker.camPos);
+
+        if(!hasPosition){
+            continuousCamPos.copy(tracker.camPos);
+            hasPosition = true;
+        }
+        else if(!teleported){
+            continuousCamPos.add(tracker.camPos.clone().sub(lastCamPos));
+        }
+
+        lastCamPos.copy(tracker.camPos);
+
+        dome.material.uniforms.uCameraPosition.value.copy(continuousCamPos);
         dome.material.uniforms.uTime.value = elapsedTime;
-        camera.getWorldPosition(camPos);
-
-        if(!hasCamPos){
-
-            lastCamPos.copy(camPos);
-            hasCamPos = true;
-
-            return;
-        }
-
-        // Detect camera teleport
-        jump.copy(camPos).sub(lastCamPos);
-        const teleportDist = Math.max(MIN_TELEPORT_STEP, travelStep * TELEPORT_FACTOR);
-
-        if(jump.length() > teleportDist && teleportStreak < 2){
-
-            group.position.add(jump);
-            teleportStreak++;
-        }
-        else{
-
-            teleportStreak = 0;
-            travelStep += (jump.length() - travelStep) * 0.15;
-        }
-
-        lastCamPos.copy(camPos);
     };
 
     return {group, update};
 };
 
 // Create sky dome
-function createSkyDome(){
+function createSkyDome(forward){
 
     const geometry = new THREE.SphereGeometry(10000, 64, 48);
     const material = new THREE.ShaderMaterial({
 
-        uniforms: {uTime: {value: 0}},
+        uniforms: {uTime: {value: 0}, uForward: {value: forward.clone()}, uCameraPosition: {value: new THREE.Vector3()}},
 
         vertexShader: `
-            varying vec3 vPosition;
+            varying vec3 vWorldDirection;
 
             #include <common>
             #include <logdepthbuf_pars_vertex>
 
             void main(){
 
-                vPosition = normalize(position);
+                vWorldDirection = normalize(mat3(modelMatrix) * position);
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 
                 #include <logdepthbuf_vertex>
@@ -419,8 +422,12 @@ function createSkyDome(){
         `,
 
         fragmentShader: `
-            varying vec3 vPosition;
+            varying vec3 vWorldDirection;
+            uniform vec3 uForward;
+            uniform vec3 uCameraPosition;
+
             uniform float uTime;
+
             #include <logdepthbuf_pars_fragment>
 
             // Random value from a 3D position
@@ -473,11 +480,15 @@ function createSkyDome(){
             }
 
             void main(){
+
                 #include <logdepthbuf_fragment>
-                vec3 direction = normalize(vPosition);
 
-                // Base sky gradient -----------------------------------------------
+                vec3 direction = normalize(vWorldDirection);
 
+                // Fade clouds towards the sides and behind the forward direction
+                float forwardFade = smoothstep(-0.1, 0.4, dot(direction, normalize(uForward)));
+
+                // Base sky gradient
                 float height = max(direction.y, 0.0);
 
                 vec3 horizon = vec3(0.75, 0.86, 0.98);
@@ -485,10 +496,9 @@ function createSkyDome(){
 
                 vec3 skyColour = mix(horizon, zenith, pow(height, 0.65));
 
-                // Cloud positioning and movement  ------------------------------------------------
-                vec3 cloudPosition = direction * vec3(9.0, 16.0, 18.0);
+                // Cloud positioning and movement
+                vec3 cloudPosition = (direction * 10000.0 + uCameraPosition * 0.35) * vec3(0.0009, 0.0016, 0.0018);
 
-                // Cloud animations
                 cloudPosition.x += uTime * 0.25;
                 cloudPosition.z += uTime * 0.08;
 
@@ -499,24 +509,20 @@ function createSkyDome(){
                 // Main cloud formations
                 float cloudNoise = fbm(cloudPosition);
 
-                // Cloud coverage --------------------------------------------
+                // Cloud coverage
                 float clouds = smoothstep(0.48, 0.62, cloudNoise);
 
                 // Restrict clouds mostly to lower and middle sky
                 float cloudHeight = smoothstep(-0.15, 0.05, direction.y) * (1.0 - smoothstep(0.75, 0.95, direction.y));
+                clouds *= cloudHeight * forwardFade;
 
-                clouds *= cloudHeight;
-
-                // Cloud shading ------------------------------------------------
-
+                // Cloud shading
                 vec3 cloudShadow = vec3(0.72, 0.79, 0.88);
                 vec3 cloudWhite = vec3(1.0, 0.99, 0.96);
-
                 vec3 cloudColour = mix(cloudShadow, cloudWhite, smoothstep(0.58, 0.78, cloudNoise));
 
                 // Blend clouds into the sky
                 skyColour = mix(skyColour, cloudColour, clouds * 0.9);
-
                 gl_FragColor = vec4(skyColour, 1.0);
             }
         `,
@@ -527,8 +533,10 @@ function createSkyDome(){
         transparent: false
     });
 
-    return new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(geometry, material);
+
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1000;
+
+    return mesh;
 };
-
-
-
