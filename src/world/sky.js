@@ -499,8 +499,12 @@ function createSkyDome(forward){
                 // Cloud positioning and movement
                 vec3 cloudPosition = (direction * 10000.0 + uCameraPosition * 0.35) * vec3(0.0009, 0.0016, 0.0018);
 
-                cloudPosition.x += uTime * 0.25;
-                cloudPosition.z += uTime * 0.08;
+                // Uniform movement right
+                vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), normalize(uForward)));
+                cloudPosition += right * uTime * 125.0 * vec3(0.0009, 0.0016, 0.0018);
+
+                cloudPosition.x += uTime * 0.3;
+                cloudPosition.z += uTime * 0.1;
 
                 // Distort the cloud shapes
                 float distortion = fbm(cloudPosition * 0.5);
@@ -509,8 +513,8 @@ function createSkyDome(forward){
                 // Main cloud formations
                 float cloudNoise = fbm(cloudPosition);
 
-                // Cloud coverage
-                float clouds = smoothstep(0.48, 0.62, cloudNoise);
+                // Cloud coverage - Decrease vals for more
+                float clouds = smoothstep(0.45, 0.55, cloudNoise);
 
                 // Restrict clouds mostly to lower and middle sky
                 float cloudHeight = smoothstep(-0.15, 0.05, direction.y) * (1.0 - smoothstep(0.75, 0.95, direction.y));
