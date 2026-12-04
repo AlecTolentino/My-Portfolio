@@ -4,7 +4,7 @@ const audioContext = new AudioContextClass();
 const soundFiles = {
     hover: '/Assets/Audio/hover.mp3',
     zoom: '/Assets/Audio/whoosh.mp3',
-    click: '/Assets/Audio/click.mp3'
+    click: '/Assets/Audio/bubble_click.mp3'
 };
 
 const buffers = {};
