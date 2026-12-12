@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 
 const STAR_COUNT = 2400;
-const STAR_RADIUS = 20000;
+const STAR_RADIUS = 30000;
 const STAR_FORWARD_OFFSET = STAR_RADIUS;
 
 // Starfield sections
@@ -552,7 +552,7 @@ function createSkyDome(forward){
 
                 // Uniform movement right
                 vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), normalize(uForward)));
-                cloudPosition += right * uTime * 125.0 * vec3(0.0009, 0.0016, 0.0018);
+                cloudPosition += right * uTime * 90.0 * vec3(0.0009, 0.0016, 0.0018);
 
                 cloudPosition.x += uTime * 0.3;
                 cloudPosition.z += uTime * 0.1;

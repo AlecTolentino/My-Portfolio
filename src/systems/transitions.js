@@ -34,6 +34,9 @@ export function createTransitions({duration = 0.6} = {}){
     // Fade back in
     async function fadeFromBlack(){
 
+        overlay.style.opacity = '1';
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        
         await animateOpacity(0);
         overlay.style.pointerEvents = 'none';
     };
