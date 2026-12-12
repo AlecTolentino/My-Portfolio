@@ -753,6 +753,21 @@ function toggleVisibleBack(visible){
     backButton.classList.toggle('visible', visible);
 };
 
+// Handle mobile button press animations
+if(window.matchMedia("(max-width: 600px)").matches){
+
+    [backButton, themeButton].forEach(button => {
+
+        let resetTimeout;
+        button.addEventListener("pointerdown", () => {clearTimeout(resetTimeout);button.classList.add("pressed");});
+        const reset = () => {resetTimeout = setTimeout(() => button.classList.remove("pressed"), 250);};
+
+        button.addEventListener("pointerup", reset);
+        button.addEventListener("pointercancel", reset);
+        button.addEventListener("pointerleave", reset);
+    });
+};
+
 // Cam position helper  -------------------------------------------------------------------------------------
 const DEBUC_CAM = true;
 
