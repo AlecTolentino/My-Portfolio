@@ -150,7 +150,7 @@ const lighting = createLighting({scene});
 // Street cam controller
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
 
-    onNavigate: () => playSound("click"),
+    onNavigate: () => {playSound("click"); themeButton.style.pointerEvents = 'none';},
     onEntranceStart: (location) => {if(interiors[location]?.path) transition.fadeToBlack();},
     onEntrance: (location) => {
 
@@ -652,6 +652,7 @@ async function enterInterior(location){
 
         // Reveal interior
         await transition.fadeFromBlack();
+        themeButton.style.pointerEvents = 'auto';
         toggleVisibleBack(true);
 
         console.log('Entered interior:', location);
@@ -663,6 +664,7 @@ async function enterInterior(location){
         lighting.setExteriorBackground(0);
 
         await transition.fadeFromBlack();
+        themeButton.style.pointerEvents = 'auto';
     }
 };
 
