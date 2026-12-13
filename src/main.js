@@ -150,7 +150,7 @@ const lighting = createLighting({scene});
 // Street cam controller
 const streetCam = createStreetCamera({camera, locations, entranceLocations, 
 
-    onNavigate: () => {playSound("click"); themeButton.style.pointerEvents = 'none';},
+    onNavigate: () => playSound("click"),
     onEntranceStart: (location) => {if(interiors[location]?.path) transition.fadeToBlack();},
     onEntrance: (location) => {
 
@@ -198,12 +198,8 @@ const hover = createHover({scene, camera});
 const DEV_MODE = true;
 const freeCamera = DEV_MODE ?  createFreeCamera({camera, canvas,
 
-    onDisable: () => {
-
-        // Synchronise street camera with the current camera position
-        streetCam.syncPosition();
-    }
-}) : null;
+// Synchronise street camera with the current camera position
+onDisable: () => {streetCam.syncPosition();}}) : null;
 
 // INTERACT EVENT LISTENERS ------------------------------------------------------------------------------------------------------
 
@@ -348,6 +344,69 @@ themeButton.classList.toggle('night', lighting.getMode() === "night");
 // Prevent uncessary itnreactions
 themeButton.addEventListener('pointerdown', (e) => e.stopPropagation());
 themeButton.addEventListener('pointerup', (e) => e.stopPropagation());
+
+// Return to street
+backButton.addEventListener('click', async (e) => {
+
+    e.stopPropagation();
+    if(!backButton.classList.contains('visible') || transition.isTransitioning || streetCam.isNavigating || freeCamera?.enabled) return;
+
+    playSound("click");
+
+    if(activeStructureEntrance){
+
+        const location = activeStructureEntrance;
+        toggleVisibleBack(false);
+
+        // Disable pov
+        if(location === "about") interiorCam.exit();
+
+        await streetCam.returnFromEntrance();
+        activeStructureEntrance = null;
+        
+        isDragging = false;
+        dragged = false;
+
+        document.body.style.cursor = "default";
+        return;
+    }
+
+    await transition.run(async () => {
+
+        // Disable interior cam
+        interiorCam.exit();
+
+        // Restore exterior background while screen is black
+        activeInteriorLocation = null;
+        lighting.setExteriorBackground(0);
+
+        // Remove interior, restore street
+        modelManager.exitInterior();
+        sky.setVisibility(true, lighting.getMode() === "night", true);
+
+        // Restore street interaction
+        hover.setActiveModel(street);
+        raycasting.registerModel(street);
+
+        // Reset street cam
+        streetCam.setAtEntrance(false);
+
+        // Reset pointer state
+        isDragging = false;
+        dragged = false;
+
+        // Reset cursor
+        document.body.style.cursor = "default";
+
+        // Hide button
+        toggleVisibleBack(false);
+    });
+});
+
+// Prevent button clicks from triggering street interactions
+backButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+backButton.addEventListener('pointerup', (e) => e.stopPropagation());
+
 
 // VISUALS ----------------------------------------------------------------------------------------------------
 
@@ -652,7 +711,6 @@ async function enterInterior(location){
 
         // Reveal interior
         await transition.fadeFromBlack();
-        themeButton.style.pointerEvents = 'auto';
         toggleVisibleBack(true);
 
         console.log('Entered interior:', location);
@@ -664,7 +722,6 @@ async function enterInterior(location){
         lighting.setExteriorBackground(0);
 
         await transition.fadeFromBlack();
-        themeButton.style.pointerEvents = 'auto';
     }
 };
 
@@ -688,71 +745,15 @@ function isRaycastAllowed(target){
     return true;
 };
 
-// Return to street
-backButton.addEventListener('click', async (e) => {
-
-    e.stopPropagation();
-    if(!backButton.classList.contains('visible') || transition.isTransitioning || streetCam.isNavigating || freeCamera?.enabled) return;
-
-    playSound("click");
-
-    if(activeStructureEntrance){
-
-        const location = activeStructureEntrance;
-        toggleVisibleBack(false);
-
-        // Disable pov
-        if(location === "about") interiorCam.exit();
-
-        await streetCam.returnFromEntrance();
-        activeStructureEntrance = null;
-        
-        isDragging = false;
-        dragged = false;
-
-        document.body.style.cursor = "default";
-        return;
-    }
-
-    await transition.run(async () => {
-
-        // Disable interior cam
-        interiorCam.exit();
-
-        // Restore exterior background while screen is black
-        activeInteriorLocation = null;
-        lighting.setExteriorBackground(0);
-
-        // Remove interior, restore street
-        modelManager.exitInterior();
-        sky.setVisibility(true, lighting.getMode() === "night", true);
-
-        // Restore street interaction
-        hover.setActiveModel(street);
-        raycasting.registerModel(street);
-
-        // Reset street cam
-        streetCam.setAtEntrance(false);
-
-        // Reset pointer state
-        isDragging = false;
-        dragged = false;
-
-        // Reset cursor
-        document.body.style.cursor = "default";
-
-        // Hide button
-        toggleVisibleBack(false);
-    });
-});
-
-// Prevent button clicks from triggering street interactions
-backButton.addEventListener('pointerdown', (e) => e.stopPropagation());
-backButton.addEventListener('pointerup', (e) => e.stopPropagation());
-
 // Show / hide back button
 function toggleVisibleBack(visible){
     backButton.classList.toggle('visible', visible);
+};
+
+// Enable / disable theme button
+function setThemeButtonEnabled(enabled){
+    themeButton.disabled = !enabled;
+    themeButton.style.pointerEvents = enabled ? 'auto' : 'none';
 };
 
 // Handle mobile button press animations
