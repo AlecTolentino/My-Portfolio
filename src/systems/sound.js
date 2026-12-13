@@ -17,7 +17,8 @@ Object.entries(soundFiles).forEach(([name, path]) => {
 
     sounds[name] = new Howl({
         src: [path],
-        preload: true
+        preload: true,
+        html5: true
     });
 });
 
