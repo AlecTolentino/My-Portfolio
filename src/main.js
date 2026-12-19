@@ -12,7 +12,7 @@ import {createRaycasting} from './interactions/raycasting.js';
 import {createLighting} from './lighting/lighting.js';
 import {createModelManager } from './systems/modelManager.js'
 import {createShuttleAnimation} from './systems/shuttleAnimation.js';
-import {playSound, setHoverSound, unlockAudio} from './systems/sound.js';
+import {playSound, setHoverSound, startBackgroundMusic} from './systems/sound.js';
 import {createTransitions} from './systems/transitions.js';
 import {interiors} from './world/interiors.js';
 import {createSky} from './world/sky.js';
@@ -507,7 +507,8 @@ startButton.addEventListener('click', () => {
     if (!loadingReady || startButton.disabled) return;
     experienceStarted = true;
 
-    unlockAudio().then(() => playSound('click'));
+    startBackgroundMusic();
+    playSound('click');
     loadingScreen.classList.add('hidden');
 });
 
@@ -748,12 +749,6 @@ function isRaycastAllowed(target){
 // Show / hide back button
 function toggleVisibleBack(visible){
     backButton.classList.toggle('visible', visible);
-};
-
-// Enable / disable theme button
-function setThemeButtonEnabled(enabled){
-    themeButton.disabled = !enabled;
-    themeButton.style.pointerEvents = enabled ? 'auto' : 'none';
 };
 
 // Handle mobile button press animations

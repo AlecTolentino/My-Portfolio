@@ -1,52 +1,74 @@
-import {Howl, Howler} from "howler"; 
+import { Howl, Howler } from "howler";
 
 const soundFiles = {
     hover: '/Assets/Audio/hover.mp3',
     zoom: '/Assets/Audio/whoosh.mp3',
-    click: '/Assets/Audio/bubble_click.mp3'
+    click: '/Assets/Audio/bubble_click.mp3',
+    background: []
 };
 
 const sounds = {};
 let hoverSoundEnabled = true;
+let currentSongIndex = null;
 
-// Enable howler mobile audio unlock
 Howler.autoUnlock = true;
+Howler.autoSuspend = false;
 
-// Load  sounds immediately
+// Load sound effects
 Object.entries(soundFiles).forEach(([name, path]) => {
 
-    sounds[name] = new Howl({
-        src: [path],
-        preload: true,
-        html5: true
+    if(name === 'background' || !path) return;
+    const sound = new Howl({src: [path],preload: true});
+
+    sound.on('playerror', (id) => {
+        sound.once('unlock', () => sound.play(id));
+    });
+
+    sounds[name] = sound;
+});
+
+// Load background music playlist
+const backgroundMusic = soundFiles.background.map(path => new Howl({src: [path],preload: true}));
+
+// Automatically rotate through background music
+backgroundMusic.forEach((song, index) => {
+
+    song.on('end', () => {
+        if(currentSongIndex === index)playBackgroundMusic(currentSongIndex + 1);
+    });
+
+    song.on('playerror', (id) => {
+        song.once('unlock', () => song.play(id));
     });
 });
 
-// Unlock audio during  user interaction
-export function unlockAudio(){
-    if(Howler.ctx?.state === 'suspended'){
-        return Howler.ctx.resume().catch(() => {});
-    }
+// Play a specific background song
+export function playBackgroundMusic(index){
 
-    return Promise.resolve();
+    if(!backgroundMusic.length) return;
+    const nextIndex = (index + backgroundMusic.length) % backgroundMusic.length;
+
+    if(currentSongIndex !== null) backgroundMusic[currentSongIndex].stop();
+
+    currentSongIndex = nextIndex;
+    backgroundMusic[currentSongIndex].play();
 };
 
-// Play sound
+// Start background music
+export function startBackgroundMusic(){
+    if(currentSongIndex === null && backgroundMusic.length) playBackgroundMusic(0);
+};
+
+// Sound effects
 export function playSound(name){
     if(name === 'hover' && !hoverSoundEnabled) return;
 
     const sound = sounds[name];
-
-    // Sound not found
-    if(!sound) {
-        console.warn(`Sound not found: ${name}`);
-        return;
-    }
+    if(!sound) return;
 
     sound.play();
 };
 
-// Setter
 export function setHoverSound(enabled){
     hoverSoundEnabled = enabled;
 };
