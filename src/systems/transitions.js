@@ -19,9 +19,7 @@ export function createTransitions({duration = 0.6} = {}){
 
     // Animate overlay opacity
     function animateOpacity(opacity){
-        return new Promise(resolve => {
-            gsap.to(overlay, {opacity, duration, ease: 'power2.inOut', onComplete: resolve});
-        });
+        return new Promise(resolve => {gsap.to(overlay, {opacity, duration, ease: 'power2.inOut', onComplete: resolve});});
     };
 
     // Fade to black
@@ -34,15 +32,15 @@ export function createTransitions({duration = 0.6} = {}){
     // Fade back in
     async function fadeFromBlack(){
 
+        overlay.style.opacity = '1';
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        
         await animateOpacity(0);
         overlay.style.pointerEvents = 'none';
     };
 
     // Operation between fade
     async function run(callback){
-
-        if(isTransitioning) return false;
-        isTransitioning = true;
 
         try{
 

@@ -104,6 +104,7 @@ export function createStreetCamera({camera,locations,entranceLocations,
     // Navigate to a location
     function navigateTo(location){
 
+        if(isNavigating || isEntranceMove || isAtEntrance) return;
         onNavigate();
 
         isNavigating = true;
@@ -159,6 +160,7 @@ export function createStreetCamera({camera,locations,entranceLocations,
     // Approach structure
     function startEntrance(location){
 
+        if(isEntranceMove || isAtEntrance) return;
         const entrance = entranceLocations[location];
 
         // Cancel if no entrance exists

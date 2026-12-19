@@ -283,12 +283,14 @@ html, body {
     transform: translateX(0) scale(1);
   }
 
-  &:hover {
-    background: #b9ddff;
-    transform: translateX(0) scale(1.2) rotate(-8deg);
-    box-shadow:
-      0 4px 14px rgba(0, 0, 0, 0.2),
-      0 0 18px rgba(80, 165, 255, 0.5);
+    @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #b9ddff;
+      transform: translateX(0) scale(1.2) rotate(-8deg);
+      box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.2),
+        0 0 18px rgba(80, 165, 255, 0.5);
+    }
   }
 
   &:active {
@@ -347,12 +349,14 @@ html, body {
     }
   }
 
-  &:hover {
-    background: #b9ddff;
-    transform: scale(1.2) rotate(8deg);
-    box-shadow:
-      0 4px 14px rgba(0, 0, 0, 0.2),
-      0 0 18px rgba(80, 165, 255, 0.5);
+    @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #b9ddff;
+      transform: scale(1.2) rotate(8deg);
+      box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.2),
+        0 0 18px rgba(80, 165, 255, 0.5);
+    }
   }
 
   &:active {
@@ -384,7 +388,6 @@ html, body {
         transform: scale(1.045);
     }
 }
-
 
 // MOBILE HANDLING -----------------------------------------------------------------------
 @media (max-width: 600px) {
@@ -447,13 +450,19 @@ html, body {
   }
 
   // Touch behaviour
-  #back-button:hover,
-  #theme-button:hover {
-    transform: none;
+  #back-button.pressed {
+      background: #b9ddff;
+      transform: translateX(0) scale(1.2) rotate(-8deg);
+      box-shadow:
+          0 4px 14px rgba(0, 0, 0, 0.2),
+          0 0 18px rgba(80, 165, 255, 0.5);
   }
 
-  #back-button:active,
-  #theme-button:active {
-    transform: scale(0.92);
+  #theme-button.pressed {
+      background: #b9ddff;
+      transform: scale(1.2) rotate(8deg);
+      box-shadow:
+          0 4px 14px rgba(0, 0, 0, 0.2),
+          0 0 18px rgba(80, 165, 255, 0.5);
   }
 }
